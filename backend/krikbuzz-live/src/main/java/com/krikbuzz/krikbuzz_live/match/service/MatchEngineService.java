@@ -1,12 +1,15 @@
 package com.krikbuzz.krikbuzz_live.match.service;
 
+import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
 import com.krikbuzz.krikbuzz_live.match.entity.Ball;
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
 import com.krikbuzz.krikbuzz_live.match.repository.BallRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
+import com.krikbuzz.krikbuzz_live.websocket.event.BallRecordedEvent;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,17 +22,20 @@ public class MatchEngineService {
     private final InningsRepository inningsRepository;
     private final BallRepository ballRepository;
     private final ScoreCalculator scoreCalculator;
+	private final ApplicationEventPublisher eventPublisher;
 
     public MatchEngineService(
             MatchRepository matchRepository,
             InningsRepository inningsRepository,
             BallRepository ballRepository,
-            ScoreCalculator scoreCalculator
+            ScoreCalculator scoreCalculator,
+			ApplicationEventPublisher eventPublisher
     ) {
         this.matchRepository = matchRepository;
         this.inningsRepository = inningsRepository;
         this.ballRepository = ballRepository;
         this.scoreCalculator = scoreCalculator;
+		this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -83,6 +89,10 @@ public class MatchEngineService {
         ballRepository.save(ball);
 
         innings.recordDelivery(ball);
+		
+		eventPublisher.publishEvent(
+				new BallRecordedEvent(BallResponse.from(ball))
+		);
 
         return ball;
     }

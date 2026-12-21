@@ -42,6 +42,10 @@ public class SecurityConfig {
                                 "/api/auth/signup",
                                 "/api/auth/login"
                         ).permitAll()
+                        
+                        .requestMatchers(
+                                "/ws","/ws/**"
+                        ).permitAll()
 
                         .requestMatchers(
                                 HttpMethod.GET,
