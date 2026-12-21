@@ -98,4 +98,29 @@ public class MatchEngineService {
 
         return scoreCalculator.calculate(innings);
     }
+
+    @Transactional
+	public void completeMatch(UUID matchId, UUID inningsId) {
+
+		Match match = matchRepository
+				.findByIdForUpdate(matchId)
+				.orElseThrow(() -> new IllegalArgumentException(
+						"Match not found"
+				));
+
+		Innings innings = inningsRepository
+				.findById(inningsId)
+				.orElseThrow(() -> new IllegalArgumentException(
+						"Innings not found"
+				));
+
+		if (!innings.getMatch().getId().equals(match.getId())) {
+			throw new IllegalArgumentException(
+					"Innings does not belong to this match"
+			);
+		}
+
+		innings.complete();
+		match.complete();
+	}
 }

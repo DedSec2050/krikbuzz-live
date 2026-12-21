@@ -164,4 +164,13 @@ public class Innings {
             legalBalls++;
         }
     }
+
+    public void complete() {
+        if (status == InningsStatus.COMPLETED) {
+            return;
+        }
+
+        status = InningsStatus.COMPLETED;
+        completedAt = Instant.now();
+    }
 }
