@@ -24,4 +24,6 @@ public interface MatchRepository extends JpaRepository<Match, UUID> {
             @Param("matchId") UUID matchId
     );
     List<Match> findAllByStatusOrderByCreatedAtDesc(MatchStatus status);
+
+    List<Match> findAllByOrderByCreatedAtDesc();
 }
