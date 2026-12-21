@@ -1,0 +1,101 @@
+package com.krikbuzz.krikbuzz_live.match.service;
+
+import com.krikbuzz.krikbuzz_live.match.entity.Ball;
+import com.krikbuzz.krikbuzz_live.match.entity.Innings;
+import com.krikbuzz.krikbuzz_live.match.entity.Match;
+import com.krikbuzz.krikbuzz_live.match.repository.BallRepository;
+import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
+import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+public class MatchEngineService {
+
+    private final MatchRepository matchRepository;
+    private final InningsRepository inningsRepository;
+    private final BallRepository ballRepository;
+    private final ScoreCalculator scoreCalculator;
+
+    public MatchEngineService(
+            MatchRepository matchRepository,
+            InningsRepository inningsRepository,
+            BallRepository ballRepository,
+            ScoreCalculator scoreCalculator
+    ) {
+        this.matchRepository = matchRepository;
+        this.inningsRepository = inningsRepository;
+        this.ballRepository = ballRepository;
+        this.scoreCalculator = scoreCalculator;
+    }
+
+    @Transactional
+    public Ball recordDelivery(RecordDeliveryCommand command) {
+
+        Match match = matchRepository
+                .findByIdForUpdate(command.matchId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Match not found"
+                ));
+
+        Innings innings = inningsRepository
+                .findById(command.inningsId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Innings not found"
+                ));
+
+        if (!innings.getMatch().getId().equals(match.getId())) {
+            throw new IllegalArgumentException(
+                    "Innings does not belong to this match"
+            );
+        }
+
+        if (innings.getStatus() ==
+                com.krikbuzz.krikbuzz_live.match.entity.InningsStatus.COMPLETED) {
+            throw new IllegalStateException(
+                    "Cannot record a delivery in a completed innings"
+            );
+        }
+
+        match.startInnings(innings.getInningsNumber());
+
+        long sequenceNumber = match.nextBallSequence();
+
+        int overNumber = (innings.getLegalBalls() / 6) + 1;
+
+        Ball ball = new Ball(
+                match,
+                innings,
+                sequenceNumber,
+                overNumber,
+                command.striker(),
+                command.nonStriker(),
+                command.bowler(),
+                command.runsOffBat(),
+                command.extras(),
+                command.deliveryType(),
+                command.wicketType()
+        );
+
+        ballRepository.save(ball);
+
+        innings.recordDelivery(ball);
+
+        return ball;
+    }
+
+    @Transactional(readOnly = true)
+    public ScoreSnapshot getScore(UUID inningsId) {
+
+        Innings innings = inningsRepository
+                .findById(inningsId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Innings not found"
+                ));
+
+        return scoreCalculator.calculate(innings);
+    }
+}

@@ -128,4 +128,40 @@ public class Innings {
     public Instant getCompletedAt() {
         return completedAt;
     }
+
+    public void recordDelivery(Ball ball) {
+
+        if (wickets >= 10) {
+            throw new IllegalStateException(
+                    "Cannot record a delivery after the innings is all out"
+            );
+        }
+        if (status == InningsStatus.COMPLETED) {
+            throw new IllegalStateException(
+                    "Cannot record a delivery in a completed innings"
+            );
+        }
+
+        if (!match.getId().equals(ball.getMatch().getId()) ||
+                !id.equals(ball.getInnings().getId())) {
+            throw new IllegalArgumentException(
+                    "Ball does not belong to this innings"
+            );
+        }
+
+        if (status == InningsStatus.NOT_STARTED) {
+            status = InningsStatus.IN_PROGRESS;
+            startedAt = Instant.now();
+        }
+
+        totalRuns += ball.getTotalRuns();
+
+        if (ball.isWicket()) {
+            wickets++;
+        }
+
+        if (ball.isLegalDelivery()) {
+            legalBalls++;
+        }
+    }
 }

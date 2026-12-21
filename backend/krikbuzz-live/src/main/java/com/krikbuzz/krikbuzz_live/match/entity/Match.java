@@ -98,4 +98,58 @@ public class Match {
     public Instant getCompletedAt() {
         return completedAt;
     }
+
+    public long nextBallSequence() {
+        if (status != MatchStatus.LIVE) {
+            throw new IllegalStateException(
+                    "Cannot record a delivery when the match is not live"
+            );
+        }
+
+        return ++lastBallSeq;
+    }
+
+    public void startInnings(int inningsNumber) {
+        if (inningsNumber < 1 || inningsNumber > 2) {
+            throw new IllegalArgumentException(
+                    "Innings number must be 1 or 2"
+            );
+        }
+        if (inningsNumber > currentInnings + 1) {
+            throw new IllegalStateException(
+                    "Cannot skip an innings"
+            );
+        }
+
+        if (status == MatchStatus.COMPLETED ||
+                status == MatchStatus.ABANDONED) {
+            throw new IllegalStateException(
+                    "Cannot start an innings for a finished match"
+            );
+        }
+
+        if (status == MatchStatus.SCHEDULED) {
+            status = MatchStatus.LIVE;
+            startedAt = Instant.now();
+        }
+
+        if (inningsNumber < currentInnings) {
+            throw new IllegalStateException(
+                    "Cannot move the match to an earlier innings"
+            );
+        }
+
+        currentInnings = inningsNumber;
+    }
+
+    public void complete() {
+        if (status != MatchStatus.LIVE) {
+            throw new IllegalStateException(
+                    "Only a live match can be completed"
+            );
+        }
+
+        status = MatchStatus.COMPLETED;
+        completedAt = Instant.now();
+    }
 }
