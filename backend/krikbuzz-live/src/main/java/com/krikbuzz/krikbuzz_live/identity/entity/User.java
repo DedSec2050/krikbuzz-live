@@ -1,3 +1,4 @@
+
 package com.krikbuzz.krikbuzz_live.identity.entity;
 
 import jakarta.persistence.*;
@@ -9,12 +10,13 @@ import java.util.UUID;
 public class User {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, unique = true, length = 255)
     private String email;
 
     @Column(name = "password_hash", nullable = false)
@@ -24,28 +26,38 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected User() {}
+    protected User() {
+        // Required by JPA
+    }
 
     public User(
-            UUID id,
             String name,
             String email,
             String passwordHash,
             Role role
     ) {
-        this.id = id;
         this.name = name;
-        this.email = email;
+        this.email = email.trim().toLowerCase();
         this.passwordHash = passwordHash;
         this.role = role;
-        this.createdAt = Instant.now();
-        this.updatedAt = this.createdAt;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = Instant.now();
     }
 
     public UUID getId() {
@@ -66,5 +78,13 @@ public class User {
 
     public Role getRole() {
         return role;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 }

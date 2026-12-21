@@ -1,3 +1,4 @@
+
 package com.krikbuzz.krikbuzz_live.identity.bootstrap;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -7,8 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.krikbuzz.krikbuzz_live.identity.entity.Role;
 import com.krikbuzz.krikbuzz_live.identity.entity.User;
 import com.krikbuzz.krikbuzz_live.identity.repository.UserRepository;
-
-import java.util.UUID;
 
 @Service
 public class AdminProvisioningService {
@@ -27,16 +26,17 @@ public class AdminProvisioningService {
     @Transactional
     public void provision(String email, String password) {
 
-        if (userRepository.existsByEmail(email)) {
+        String normalizedEmail = email.trim().toLowerCase();
+
+        if (userRepository.existsByEmail(normalizedEmail)) {
             return;
         }
 
         User admin = new User(
-            UUID.randomUUID(),
-            "Krikbuzz Administrator",
-            email,
-            passwordEncoder.encode(password),
-            Role.ADMIN
+                "Krikbuzz Administrator",
+                normalizedEmail,
+                passwordEncoder.encode(password),
+                Role.ADMIN
         );
 
         userRepository.save(admin);
