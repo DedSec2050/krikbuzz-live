@@ -95,6 +95,11 @@ public class WebSocketSessionRegistry {
             synchronized (connection) {
 
                 if (connection.replaying) {
+
+                    if (ball.seq() <= connection.lastSentSeq) {
+                        continue;
+                    }
+                    
                     connection.pending.put(ball.seq(), ball);
 
                     if (connection.pending.size() > MAX_PENDING_EVENTS) {
