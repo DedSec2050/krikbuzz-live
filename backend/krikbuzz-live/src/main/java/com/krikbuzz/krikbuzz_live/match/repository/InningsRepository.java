@@ -21,4 +21,5 @@ public interface InningsRepository extends JpaRepository<Innings, UUID> {
             UUID matchId,
             int inningsNumber
     );
+
 }

@@ -7,6 +7,7 @@ import com.krikbuzz.krikbuzz_live.match.entity.Match;
 import com.krikbuzz.krikbuzz_live.match.repository.BallRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
+import com.krikbuzz.krikbuzz_live.prediction.service.PredictionScoringService;
 import com.krikbuzz.krikbuzz_live.websocket.event.BallRecordedEvent;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -23,19 +24,22 @@ public class MatchEngineService {
     private final BallRepository ballRepository;
     private final ScoreCalculator scoreCalculator;
 	private final ApplicationEventPublisher eventPublisher;
+	private final PredictionScoringService predictionScoringService;
 
     public MatchEngineService(
             MatchRepository matchRepository,
             InningsRepository inningsRepository,
             BallRepository ballRepository,
             ScoreCalculator scoreCalculator,
-			ApplicationEventPublisher eventPublisher
+			ApplicationEventPublisher eventPublisher,
+			PredictionScoringService predictionScoringService
     ) {
         this.matchRepository = matchRepository;
         this.inningsRepository = inningsRepository;
         this.ballRepository = ballRepository;
         this.scoreCalculator = scoreCalculator;
 		this.eventPublisher = eventPublisher;
+		this.predictionScoringService = predictionScoringService;
     }
 
     @Transactional
@@ -89,6 +93,15 @@ public class MatchEngineService {
         ballRepository.save(ball);
 
         innings.recordDelivery(ball);
+		if (ball.isLegalDelivery()
+				&& innings.getLegalBalls() % 6 == 0) {
+
+			predictionScoringService.scoreCompletedOver(
+					ball.getMatch().getId(),
+					innings.getId(),
+					ball.getOverNumber()
+			);
+		}
 		
 		eventPublisher.publishEvent(
 				new BallRecordedEvent(BallResponse.from(ball))
