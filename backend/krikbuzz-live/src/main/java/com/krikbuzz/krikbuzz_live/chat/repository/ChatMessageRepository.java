@@ -3,6 +3,7 @@ package com.krikbuzz.krikbuzz_live.chat.repository;
 
 import com.krikbuzz.krikbuzz_live.chat.entity.ChatMessage;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,4 +13,9 @@ public interface ChatMessageRepository
         extends JpaRepository<ChatMessage, UUID> {
 
     List<ChatMessage> findByMatch_IdOrderByCreatedAtAsc(UUID matchId);
+
+    List<ChatMessage> findByMatch_IdOrderByCreatedAtAsc(
+            UUID matchId,
+            Pageable pageable
+    );
 }

@@ -1,8 +1,10 @@
 
 package com.krikbuzz.krikbuzz_live.chat.controller;
 
+import com.krikbuzz.krikbuzz_live.chat.dto.ChatHistoryResponse;
 import com.krikbuzz.krikbuzz_live.chat.dto.ChatMessageResponse;
 import com.krikbuzz.krikbuzz_live.chat.dto.ChatRequest;
+import com.krikbuzz.krikbuzz_live.chat.service.ChatHistoryService;
 import com.krikbuzz.krikbuzz_live.chat.service.ChatService;
 
 import jakarta.validation.Valid;
@@ -19,9 +21,11 @@ import java.util.UUID;
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatHistoryService chatHistoryService;
 
-    public ChatController(ChatService chatService) {
+    public ChatController(ChatService chatService, ChatHistoryService chatHistoryService) {
         this.chatService = chatService;
+        this.chatHistoryService = chatHistoryService;
     }
 
     @PostMapping
@@ -38,5 +42,15 @@ public class ChatController {
                 authentication.getName(),
                 request.text()
         );
+    }
+
+    
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('FAN', 'ADMIN')")
+    public ChatHistoryResponse getChatHistory(
+            @PathVariable UUID matchId
+    ) {
+        return chatHistoryService.getChatHistory(matchId);
     }
 }

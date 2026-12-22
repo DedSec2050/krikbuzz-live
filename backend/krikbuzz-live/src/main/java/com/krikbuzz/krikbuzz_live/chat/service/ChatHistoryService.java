@@ -1,0 +1,52 @@
+
+package com.krikbuzz.krikbuzz_live.chat.service;
+
+import com.krikbuzz.krikbuzz_live.chat.dto.ChatHistoryResponse;
+import com.krikbuzz.krikbuzz_live.chat.dto.ChatMessageResponse;
+import com.krikbuzz.krikbuzz_live.chat.repository.ChatMessageRepository;
+import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+
+@Service
+public class ChatHistoryService {
+
+    private final MatchRepository matchRepository;
+    private final ChatMessageRepository chatMessageRepository;
+
+    public ChatHistoryService(
+            MatchRepository matchRepository,
+            ChatMessageRepository chatMessageRepository
+    ) {
+        this.matchRepository = matchRepository;
+        this.chatMessageRepository = chatMessageRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public ChatHistoryResponse getChatHistory(UUID matchId) {
+
+        if (!matchRepository.existsById(matchId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Match not found"
+            );
+        }
+
+        var messages = chatMessageRepository
+                .findByMatch_IdOrderByCreatedAtAsc(
+                        matchId,
+                        PageRequest.of(0, 100)
+                )
+                .stream()
+                .map(ChatMessageResponse::from)
+                .toList();
+
+        return new ChatHistoryResponse(matchId, messages);
+    }
+}

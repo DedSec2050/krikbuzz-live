@@ -1,6 +1,9 @@
 package com.krikbuzz.krikbuzz_live.websocket.registry;
 
 import tools.jackson.databind.ObjectMapper;
+
+import com.krikbuzz.krikbuzz_live.chat.dto.ChatMessageResponse;
+import com.krikbuzz.krikbuzz_live.chat.dto.ChatWebSocketMessage;
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
 
 import org.springframework.stereotype.Component;
@@ -14,6 +17,7 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
 
 @Component
 public class WebSocketSessionRegistry {
@@ -204,6 +208,67 @@ public class WebSocketSessionRegistry {
             this.session = session;
             this.matchId = matchId;
             this.lastSentSeq = since;
+        }
+    }
+
+    public void broadcastChat(
+            UUID matchId,
+            ChatWebSocketMessage message
+    ) {
+
+        var matchConnections = connections.get(matchId);
+
+        if (matchConnections == null || matchConnections.isEmpty()) {
+            return;
+        }
+
+        String payload;
+
+        try {
+            payload = objectMapper.writeValueAsString(message);
+        } catch (RuntimeException exception) {
+            throw new IllegalStateException(
+                    "Failed to serialize chat message",
+                    exception
+            );
+        }
+
+        TextMessage textMessage = new TextMessage(payload);
+
+        for (var entry : matchConnections.entrySet()) {
+
+            ClientConnection connection = entry.getValue();
+
+            synchronized (connection) {
+
+                if (!connection.session.isOpen()) {
+                    continue;
+                }
+
+                try {
+                    connection.session.sendMessage(textMessage);
+
+                } catch (Exception exception) {
+
+                    try{
+                        if(connection.session.isOpen()){
+                            connection.session.close(
+                                org.springframework.web.socket.CloseStatus.SERVER_ERROR 
+                            );
+                        }
+                    } catch (Exception closeException) {
+                        // Ignore close exception
+                    } finally {
+                        matchConnections.remove(entry.getKey(), connection);
+                    }
+
+                    
+                }
+            }
+        }
+
+        if (matchConnections.isEmpty()) {
+            connections.remove(matchId, matchConnections);
         }
     }
 }
