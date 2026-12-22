@@ -2,7 +2,6 @@ package com.krikbuzz.krikbuzz_live.match.simulator;
 
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
-import com.krikbuzz.krikbuzz_live.match.entity.MatchStatus;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
 

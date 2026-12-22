@@ -5,7 +5,6 @@ import com.krikbuzz.krikbuzz_live.match.api.dto.BallsResponse;
 import com.krikbuzz.krikbuzz_live.match.api.dto.InningsScoreResponse;
 import com.krikbuzz.krikbuzz_live.match.api.dto.MatchResponse;
 
-import com.krikbuzz.krikbuzz_live.match.entity.Ball;
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
 
