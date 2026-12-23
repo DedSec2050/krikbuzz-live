@@ -1,4 +1,3 @@
-
 package com.krikbuzz.krikbuzz_live.chat.service;
 
 import com.krikbuzz.krikbuzz_live.chat.dto.ChatHistoryResponse;
@@ -12,10 +11,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.UUID;
 
 @Service
 public class ChatHistoryService {
+
+    private static final int HISTORY_LIMIT = 100;
 
     private final MatchRepository matchRepository;
     private final ChatMessageRepository chatMessageRepository;
@@ -38,14 +41,18 @@ public class ChatHistoryService {
             );
         }
 
-        var messages = chatMessageRepository
-                .findByMatch_IdOrderByCreatedAtAsc(
-                        matchId,
-                        PageRequest.of(0, 100)
-                )
-                .stream()
-                .map(ChatMessageResponse::from)
-                .toList();
+        var messages = new ArrayList<>(
+                chatMessageRepository
+                        .findByMatch_IdOrderByCreatedAtDescIdDesc(
+                                matchId,
+                                PageRequest.of(0, HISTORY_LIMIT)
+                        )
+                        .stream()
+                        .map(ChatMessageResponse::from)
+                        .toList()
+        );
+
+        Collections.reverse(messages);
 
         return new ChatHistoryResponse(matchId, messages);
     }

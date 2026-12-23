@@ -242,6 +242,8 @@ public class WebSocketSessionRegistry {
             synchronized (connection) {
 
                 if (!connection.session.isOpen()) {
+                    // Remove closed sessions from the registry to avoid memory leaks and unnecessary processing.
+                    matchConnections.remove(entry.getKey(), connection);
                     continue;
                 }
 

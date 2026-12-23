@@ -25,7 +25,7 @@ public class ChatService {
     private final ChatRateLimiter chatRateLimiter;
     private final AiModerationProvider moderationProvider;
     private final ChatMessagePersistenceService persistenceService;
-	private final ChatMessageRepository chatMessageRepository;
+    private final ChatMessageRepository chatMessageRepository;
 
     public ChatService(
             MatchRepository matchRepository,
