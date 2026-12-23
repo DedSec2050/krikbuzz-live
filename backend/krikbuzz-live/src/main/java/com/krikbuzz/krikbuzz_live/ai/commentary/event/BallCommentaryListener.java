@@ -2,6 +2,7 @@ package com.krikbuzz.krikbuzz_live.ai.commentary.event;
 
 import com.krikbuzz.krikbuzz_live.ai.commentary.service.AiCommentaryPersistenceService;
 import com.krikbuzz.krikbuzz_live.ai.commentary.service.BallCommentaryProcessor;
+import com.krikbuzz.krikbuzz_live.ai.common.AiCircuitBreaker;
 import com.krikbuzz.krikbuzz_live.websocket.event.BallRecordedEvent;
 
 import org.slf4j.Logger;
@@ -26,13 +27,16 @@ public class BallCommentaryListener {
 
     private final BallCommentaryProcessor commentaryProcessor;
     private final AiCommentaryPersistenceService persistenceService;
+    private final AiCircuitBreaker circuitBreaker;
 
     public BallCommentaryListener(
             BallCommentaryProcessor commentaryProcessor,
-            AiCommentaryPersistenceService persistenceService
+            AiCommentaryPersistenceService persistenceService,
+            AiCircuitBreaker circuitBreaker
     ) {
         this.commentaryProcessor = commentaryProcessor;
         this.persistenceService = persistenceService;
+        this.circuitBreaker = circuitBreaker;
     }
 
     @Async("commentaryTaskExecutor")
@@ -46,7 +50,7 @@ public class BallCommentaryListener {
         try {
 
             String generatedCommentary =
-                    commentaryProcessor.generate(ball);
+                    circuitBreaker.execute(() -> commentaryProcessor.generate(ball));
 
             var saved = persistenceService.persist(
                     ball.matchId(),
