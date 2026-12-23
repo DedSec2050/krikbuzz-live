@@ -2,6 +2,7 @@ package com.krikbuzz.krikbuzz_live.websocket.registry;
 
 import tools.jackson.databind.ObjectMapper;
 
+import com.krikbuzz.krikbuzz_live.ai.commentary.dto.AiCommentaryWebSocketMessage;
 import com.krikbuzz.krikbuzz_live.chat.dto.ChatMessageResponse;
 import com.krikbuzz.krikbuzz_live.chat.dto.ChatWebSocketMessage;
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
@@ -265,6 +266,70 @@ public class WebSocketSessionRegistry {
                     }
 
                     
+                }
+            }
+        }
+
+        if (matchConnections.isEmpty()) {
+            connections.remove(matchId, matchConnections);
+        }
+    }
+
+    public void broadcastCommentary(
+            UUID matchId,
+            AiCommentaryWebSocketMessage message
+    ) {
+
+        var matchConnections = connections.get(matchId);
+
+        if (matchConnections == null || matchConnections.isEmpty()) {
+            return;
+        }
+
+        String payload;
+
+        try {
+            payload = objectMapper.writeValueAsString(message);
+        } catch (RuntimeException exception) {
+            throw new IllegalStateException(
+                    "Failed to serialize AI commentary",
+                    exception
+            );
+        }
+
+        TextMessage textMessage = new TextMessage(payload);
+
+        for (var entry : matchConnections.entrySet()) {
+
+            ClientConnection connection = entry.getValue();
+
+            synchronized (connection) {
+
+                if (!connection.session.isOpen()) {
+                    matchConnections.remove(entry.getKey(), connection);
+                    continue;
+                }
+
+                try {
+
+                    connection.session.sendMessage(textMessage);
+
+                } catch (Exception exception) {
+
+                    try {
+                        if (connection.session.isOpen()) {
+                            connection.session.close(
+                                    CloseStatus.SERVER_ERROR
+                            );
+                        }
+                    } catch (Exception closeException) {
+                        // Ignore close exception.
+                    } finally {
+                        matchConnections.remove(
+                                entry.getKey(),
+                                connection
+                        );
+                    }
                 }
             }
         }

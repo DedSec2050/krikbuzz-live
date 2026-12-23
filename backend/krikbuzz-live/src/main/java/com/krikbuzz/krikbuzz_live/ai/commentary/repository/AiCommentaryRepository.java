@@ -1,0 +1,52 @@
+package com.krikbuzz.krikbuzz_live.ai.commentary.repository;
+
+import com.krikbuzz.krikbuzz_live.ai.commentary.entity.AiCommentary;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface AiCommentaryRepository
+        extends JpaRepository<AiCommentary, UUID> {
+
+    Optional<AiCommentary> findByBall_Id(UUID ballId);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO ai_commentary (
+                id,
+                match_id,
+                ball_id,
+                commentary_text,
+                provider,
+                deployment,
+                created_at
+            )
+            SELECT
+                gen_random_uuid(),
+                :matchId,
+                :ballId,
+                :commentaryText,
+                :provider,
+                :deployment,
+                CURRENT_TIMESTAMP
+            WHERE EXISTS (
+                SELECT 1
+                FROM balls
+                WHERE id = :ballId
+                  AND match_id = :matchId
+            )
+            ON CONFLICT (ball_id) DO NOTHING
+            """, nativeQuery = true)
+    int insertIfAbsent(
+            @Param("matchId") UUID matchId,
+            @Param("ballId") UUID ballId,
+            @Param("commentaryText") String commentaryText,
+            @Param("provider") String provider,
+            @Param("deployment") String deployment
+    );
+}

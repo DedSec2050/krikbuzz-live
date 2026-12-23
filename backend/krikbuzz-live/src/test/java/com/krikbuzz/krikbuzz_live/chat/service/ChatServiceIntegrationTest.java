@@ -8,13 +8,16 @@ import com.krikbuzz.krikbuzz_live.chat.moderation.ModerationResult;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
 import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
 import com.krikbuzz.krikbuzz_live.chat.repository.ChatMessageRepository;
+import com.krikbuzz.krikbuzz_live.identity.entity.User;
 import com.krikbuzz.krikbuzz_live.identity.repository.UserRepository;
+import com.krikbuzz.krikbuzz_live.identity.security.JwtService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,17 +25,31 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.server.ResponseStatusException;
-
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -40,6 +57,7 @@ import static org.mockito.Mockito.*;
 
 @SpringBootTest(
         classes = KrikbuzzLiveApplication.class,
+		webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
         "app.simulator.enabled=false",
         "app.bootstrap-admin.email=chat-test-admin@krikbuzz.local",
@@ -54,6 +72,9 @@ class ChatServiceIntegrationTest {
     private static final String ADMIN_EMAIL =
             "chat-test-admin@krikbuzz.local";
 
+	@LocalServerPort
+	private int port;
+
 	@Autowired
 	private ChatHistoryService chatHistoryService;
 
@@ -62,6 +83,9 @@ class ChatServiceIntegrationTest {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private JwtService jwtService;
 
     @Container
     static final PostgreSQLContainer POSTGRES =
@@ -281,6 +305,276 @@ class ChatServiceIntegrationTest {
 				exception.getStatusCode()
 		);
 	}
+
+	@Test
+	void shouldAllowOnlyFiveConcurrentMessagesForSameUserAndMatch()
+			throws Exception {
+
+		int requestCount = 10;
+
+		CountDownLatch ready = new CountDownLatch(requestCount);
+		CountDownLatch start = new CountDownLatch(1);
+
+		AtomicInteger accepted = new AtomicInteger();
+		AtomicInteger rejected = new AtomicInteger();
+
+		try (ExecutorService executor =
+					Executors.newFixedThreadPool(requestCount)) {
+
+			var futures = new ArrayList<Future<?>>();
+
+			for (int i = 0; i < requestCount; i++) {
+
+				int requestNumber = i;
+
+				futures.add(executor.submit(() -> {
+
+					ready.countDown();
+
+					if (!start.await(5, TimeUnit.SECONDS)) {
+						throw new IllegalStateException(
+								"Concurrent test start timed out"
+						);
+					}
+
+					try {
+						chatService.sendMessage(
+								matchId,
+								ADMIN_EMAIL,
+								"Concurrent message " + requestNumber
+						);
+
+						accepted.incrementAndGet();
+
+					} catch (ResponseStatusException exception) {
+
+						if (exception.getStatusCode()
+								== HttpStatus.TOO_MANY_REQUESTS) {
+
+							rejected.incrementAndGet();
+
+						} else {
+							throw exception;
+						}
+					}
+
+					return null;
+				}));
+			}
+
+			assertTrue(ready.await(5, TimeUnit.SECONDS));
+
+			start.countDown();
+
+			for (Future<?> future : futures) {
+				future.get(10, TimeUnit.SECONDS);
+			}
+		}
+
+		assertEquals(5, accepted.get());
+		assertEquals(5, rejected.get());
+		assertEquals(5, chatMessageRepository.count());
+	}
+
+	@Test
+	void shouldIsolateRateLimitsBetweenMatches() {
+
+		for (int i = 1; i <= 5; i++) {
+			chatService.sendMessage(
+					matchId,
+					ADMIN_EMAIL,
+					"First match message " + i
+			);
+		}
+
+		Match secondMatch = matchRepository.saveAndFlush(
+				new Match(
+						"England",
+						"New Zealand",
+						"Second Test Stadium"
+				)
+		);
+
+		ChatMessageResponse response = chatService.sendMessage(
+				secondMatch.getId(),
+				ADMIN_EMAIL,
+				"Second match message"
+		);
+
+		assertNotNull(response);
+		assertEquals(secondMatch.getId(), response.matchId());
+	}
+
+	@Test
+	void shouldBroadcastChatOnlyToFansOfTargetMatch()
+			throws Exception {
+
+		when(moderationProvider.moderate(anyString()))
+				.thenReturn(new ModerationResult(true, List.of()));
+
+		User admin = userRepository.findByEmail(ADMIN_EMAIL)
+				.orElseThrow();
+
+		Match firstMatch = matchRepository.saveAndFlush(
+				new Match("India", "Australia", "Stadium One")
+		);
+
+		Match secondMatch = matchRepository.saveAndFlush(
+				new Match("England", "New Zealand", "Stadium Two")
+		);
+
+		String token = jwtService.generateToken(admin);
+
+		BlockingQueue<String> firstMessages =
+				new LinkedBlockingQueue<>();
+
+		BlockingQueue<String> secondMessages =
+				new LinkedBlockingQueue<>();
+
+		TextWebSocketHandler firstHandler = new TextWebSocketHandler() {
+			@Override
+			protected void handleTextMessage(
+					WebSocketSession session,
+					TextMessage message
+			) {
+				firstMessages.offer(message.getPayload());
+			}
+		};
+
+		TextWebSocketHandler secondHandler = new TextWebSocketHandler() {
+			@Override
+			protected void handleTextMessage(
+					WebSocketSession session,
+					TextMessage message
+			) {
+				secondMessages.offer(message.getPayload());
+			}
+		};
+
+		WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+
+		headers.setSecWebSocketProtocol(
+				List.of("krikbuzz", "bearer." + token)
+		);
+
+		StandardWebSocketClient client = new StandardWebSocketClient();
+
+		URI firstUri = URI.create(
+				"ws://localhost:" + port
+						+ "/ws?matchId=" + firstMatch.getId()
+						+ "&since=0"
+		);
+
+		URI secondUri = URI.create(
+				"ws://localhost:" + port
+						+ "/ws?matchId=" + secondMatch.getId()
+						+ "&since=0"
+		);
+
+		WebSocketSession firstSession = client.execute(
+				firstHandler, headers, firstUri
+		).get(10, TimeUnit.SECONDS);
+
+		WebSocketSession secondSession = client.execute(
+				secondHandler, headers, secondUri
+		).get(10, TimeUnit.SECONDS);
+
+		try {
+
+			assertTrue(firstSession.isOpen());
+			assertTrue(secondSession.isOpen());
+
+			chatService.sendMessage(
+					firstMatch.getId(),
+					ADMIN_EMAIL,
+					"Only first match should receive this"
+			);
+
+			String firstPayload = firstMessages.poll(
+					5,
+					TimeUnit.SECONDS
+			);
+
+			assertNotNull(firstPayload);
+			assertTrue(firstPayload.contains("\"type\":\"chat\""));
+			assertTrue(firstPayload.contains(
+					"Only first match should receive this"
+			));
+
+			String secondPayload = secondMessages.poll(
+					1,
+					TimeUnit.SECONDS
+			);
+
+			assertNull(
+					secondPayload,
+					"Second match must not receive first match's chat"
+			);
+
+		} finally {
+
+			if (firstSession.isOpen()) {
+				firstSession.close();
+			}
+
+			if (secondSession.isOpen()) {
+				secondSession.close();
+			}
+		}
+	}
+
+	@Test
+	void shouldIsolateRateLimitsBetweenUsers() {
+
+		String secondFanEmail = "second-fan@krikbuzz.local";
+
+		insertFan(secondFanEmail);
+
+		for (int i = 1; i <= 5; i++) {
+			chatService.sendMessage(
+					matchId,
+					ADMIN_EMAIL,
+					"Admin message " + i
+			);
+		}
+
+		ChatMessageResponse response = chatService.sendMessage(
+				matchId,
+				secondFanEmail,
+				"Second fan message"
+		);
+
+		assertNotNull(response);
+		assertEquals(matchId, response.matchId());
+		assertEquals(6, chatMessageRepository.count());
+	}
+
+	private void insertFan(String email) {
+
+    Instant now = Instant.now();
+
+    jdbcTemplate.update("""
+            INSERT INTO users (
+                id,
+                name,
+                email,
+                password_hash,
+                role,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            UUID.randomUUID(),
+            "Second Fan",
+            email,
+            "test-password-hash",
+            "FAN",
+            Timestamp.from(now),
+            Timestamp.from(now)
+    );
+}
+
 	// JavaDoc: Inserts a specified number of chat messages into the database for testing purposes.
 	private void insertMessages(int count) {
 
