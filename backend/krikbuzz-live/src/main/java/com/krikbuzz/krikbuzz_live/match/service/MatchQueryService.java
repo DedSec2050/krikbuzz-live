@@ -17,8 +17,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class MatchQueryService {
@@ -41,13 +44,38 @@ public class MatchQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<MatchResponse> getMatches() {
+	public List<MatchResponse> getMatches() {
 
-        return matchRepository.findAllByOrderByCreatedAtDesc()
-                .stream()
-                .map(this::toMatchResponse)
-                .toList();
-    }
+		List<Match> matches =
+				matchRepository.findAllByOrderByCreatedAtDesc();
+
+		if (matches.isEmpty()) {
+			return List.of();
+		}
+
+		List<UUID> matchIds = matches.stream()
+				.map(Match::getId)
+				.toList();
+
+		Map<UUID, List<Innings>> inningsByMatchId =
+				inningsRepository.findAllByMatchIds(matchIds)
+						.stream()
+						.collect(Collectors.groupingBy(
+								innings -> innings.getMatch().getId(),
+								LinkedHashMap::new,
+								Collectors.toList()
+						));
+
+		return matches.stream()
+				.map(match -> toMatchResponse(
+						match,
+						inningsByMatchId.getOrDefault(
+								match.getId(),
+								List.of()
+						)
+				))
+				.toList();
+	}
 
     @Transactional(readOnly = true)
     public BallsResponse getBalls(UUID matchId, long since) {
@@ -78,29 +106,30 @@ public class MatchQueryService {
         return new BallsResponse(balls);
     }
 
-    private MatchResponse toMatchResponse(Match match) {
+    private MatchResponse toMatchResponse(
+			Match match,
+			List<Innings> innings
+	) {
 
-        List<InningsScoreResponse> inningsScores =
-                inningsRepository
-                        .findByMatch_IdOrderByInningsNumberAsc(match.getId())
-                        .stream()
-                        .map(this::toInningsResponse)
-                        .toList();
+		List<InningsScoreResponse> inningsScores =
+				innings.stream()
+						.map(this::toInningsResponse)
+						.toList();
 
-        return new MatchResponse(
-                match.getId(),
-                match.getHomeTeam(),
-                match.getAwayTeam(),
-                match.getVenue(),
-                match.getStatus(),
-                match.getCurrentInnings(),
-                match.getLastBallSeq(),
-                inningsScores,
-                match.getCreatedAt(),
-                match.getStartedAt(),
-                match.getCompletedAt()
-        );
-    }
+		return new MatchResponse(
+				match.getId(),
+				match.getHomeTeam(),
+				match.getAwayTeam(),
+				match.getVenue(),
+				match.getStatus(),
+				match.getCurrentInnings(),
+				match.getLastBallSeq(),
+				inningsScores,
+				match.getCreatedAt(),
+				match.getStartedAt(),
+				match.getCompletedAt()
+		);
+	}
 
     private InningsScoreResponse toInningsResponse(Innings innings) {
 

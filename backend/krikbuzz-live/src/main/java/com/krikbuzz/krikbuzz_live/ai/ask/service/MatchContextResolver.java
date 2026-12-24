@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,20 +61,16 @@ public class MatchContextResolver {
                         .map(this::toInningsContext)
                         .toList();
 
-        List<Ball> allBalls = ballRepository
-                .findByMatch_IdAndSequenceNumberGreaterThanOrderBySequenceNumberAsc(
-                        matchId,
-                        0
-                );
-
-        int startIndex = Math.max(
-                0,
-                allBalls.size() - RECENT_DELIVERY_LIMIT
+        List<Ball> recentBalls = new ArrayList<>(
+                ballRepository.findTop30ByMatch_IdOrderBySequenceNumberDesc(
+                        matchId
+                )
         );
 
+        Collections.reverse(recentBalls);
+
         List<MatchContext.DeliveryContext> recentDeliveries =
-                allBalls.subList(startIndex, allBalls.size())
-                        .stream()
+                recentBalls.stream()
                         .map(this::toDeliveryContext)
                         .toList();
 

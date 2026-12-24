@@ -45,4 +45,8 @@ public interface BallRepository extends JpaRepository<Ball, UUID> {
 			@Param("inningsId") UUID inningsId,
 			@Param("overNumber") int overNumber
 	);
+
+	List<Ball> findTop30ByMatch_IdOrderBySequenceNumberDesc(
+			UUID matchId
+	);
 }
