@@ -1,0 +1,36 @@
+package com.krikbuzz.krikbuzz_live.match.outbox.repository;
+
+import com.krikbuzz.krikbuzz_live.match.outbox.entity.EventOutbox;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface EventOutboxRepository
+        extends JpaRepository<EventOutbox, UUID> {
+
+    List<EventOutbox> findByMatchIdOrderByCreatedAtAsc(UUID matchId);
+
+    long countByMatchId(UUID matchId);
+
+    @Query(value = """
+        SELECT *
+        FROM event_outbox
+        WHERE (
+            status = 'PENDING'
+            AND next_attempt_at <= NOW()
+        )
+        OR (
+            status = 'PROCESSING'
+            AND locked_until < NOW()
+        )
+        ORDER BY created_at ASC, id ASC
+        LIMIT :batchSize
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
+    List<EventOutbox> claimBatch(
+            @Param("batchSize") int batchSize
+    );
+}

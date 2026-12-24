@@ -1,8 +1,8 @@
+
 package com.krikbuzz.krikbuzz_live.websocket.service;
 
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
 import com.krikbuzz.krikbuzz_live.match.entity.DeliveryType;
-import com.krikbuzz.krikbuzz_live.websocket.event.BallRecordedEvent;
 import com.krikbuzz.krikbuzz_live.websocket.registry.WebSocketSessionRegistry;
 
 import org.junit.jupiter.api.Test;
@@ -35,18 +35,19 @@ class WebSocketFanoutServiceTest {
         when(replayService.getBallsAfter(matchId, 0))
                 .thenReturn(List.of(first, second));
 
-        // The listener receives sequence 2, but sequence 1 is also
-        // recovered from PostgreSQL.
-        fanout.onBallRecorded(new BallRecordedEvent(second));
+        fanout.onRedisBall(second);
 
         verify(registry).broadcast(first);
         verify(registry).broadcast(second);
 
-        // A late duplicate event must not be broadcast again.
-        fanout.onBallRecorded(new BallRecordedEvent(first));
+        // A duplicate event must not trigger another broadcast.
+        fanout.onRedisBall(first);
 
         verify(registry, times(1)).broadcast(first);
         verify(registry, times(1)).broadcast(second);
+
+        verify(replayService, times(1))
+                .getBallsAfter(matchId, 0);
     }
 
     private BallResponse ball(UUID matchId, long sequence) {
