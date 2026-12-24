@@ -29,6 +29,7 @@ public class MatchSimulator {
     private final InningsRepository inningsRepository;
     private final MatchEngineService matchEngineService;
     private final DeliveryGenerator deliveryGenerator;
+    private final DemoMatchInitializer demoMatchInitializer;
     private final int maxOvers;
 
     public MatchSimulator(
@@ -36,6 +37,7 @@ public class MatchSimulator {
             InningsRepository inningsRepository,
             MatchEngineService matchEngineService,
             DeliveryGenerator deliveryGenerator,
+            DemoMatchInitializer demoMatchInitializer,
             @Value(
                     "${app.simulator.max-overs:20}"
             ) int maxOvers
@@ -44,6 +46,7 @@ public class MatchSimulator {
         this.inningsRepository = inningsRepository;
         this.matchEngineService = matchEngineService;
         this.deliveryGenerator = deliveryGenerator;
+        this.demoMatchInitializer = demoMatchInitializer;
         this.maxOvers = maxOvers;
     }
 
@@ -51,6 +54,7 @@ public class MatchSimulator {
             fixedDelayString = "${app.simulator.interval-ms:3000}"
     )
     public void simulateDelivery() {
+        demoMatchInitializer.initialize();
 
         Optional<Match> demoMatch = matchRepository
                 .findAllByStatusOrderByCreatedAtDesc(MatchStatus.LIVE)

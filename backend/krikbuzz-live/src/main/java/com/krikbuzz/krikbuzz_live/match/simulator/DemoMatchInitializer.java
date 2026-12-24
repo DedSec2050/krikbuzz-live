@@ -2,11 +2,14 @@ package com.krikbuzz.krikbuzz_live.match.simulator;
 
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
+import com.krikbuzz.krikbuzz_live.match.entity.MatchStatus;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 public class DemoMatchInitializer {
@@ -29,14 +32,21 @@ public class DemoMatchInitializer {
     @Transactional
     public void initialize() {
 
-        boolean alreadyExists = matchRepository.findAll()
+        List<Match> liveDemoMatches = matchRepository
+                .findAllByStatusOrderByCreatedAtDesc(
+                        MatchStatus.LIVE
+                )
                 .stream()
-                .anyMatch(match ->
+                .filter(match ->
                         HOME_TEAM.equals(match.getHomeTeam())
                         && AWAY_TEAM.equals(match.getAwayTeam())
-                );
+                )
+                .toList();
 
-        if (alreadyExists) {
+        if (!liveDemoMatches.isEmpty()) {
+            liveDemoMatches.stream()
+                    .skip(1)
+                    .forEach(Match::abandon);
             return;
         }
 

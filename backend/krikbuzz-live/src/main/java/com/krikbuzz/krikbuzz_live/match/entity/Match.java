@@ -152,4 +152,11 @@ public class Match {
         status = MatchStatus.COMPLETED;
         completedAt = Instant.now();
     }
+
+    public void abandon() {
+        if (status == MatchStatus.LIVE) {
+            status = MatchStatus.ABANDONED;
+            completedAt = Instant.now();
+        }
+    }
 }
