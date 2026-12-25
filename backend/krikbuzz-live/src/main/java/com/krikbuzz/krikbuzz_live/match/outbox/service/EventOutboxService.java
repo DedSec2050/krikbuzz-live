@@ -6,6 +6,7 @@ import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxAggregateType;
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxEventType;
 import com.krikbuzz.krikbuzz_live.match.outbox.repository.EventOutboxRepository;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,11 +15,39 @@ import org.springframework.transaction.annotation.Transactional;
 public class EventOutboxService {
 
     private final EventOutboxRepository eventOutboxRepository;
+    private final boolean commentaryEnabled;
 
     public EventOutboxService(
-            EventOutboxRepository eventOutboxRepository
+            EventOutboxRepository eventOutboxRepository,
+            @Value("${app.ai.commentary.enabled:true}")
+        boolean commentaryEnabled
     ) {
         this.eventOutboxRepository = eventOutboxRepository;
+        this.commentaryEnabled = commentaryEnabled;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createCommentaryRequestedEvent(Ball ball) {
+
+        if (!commentaryEnabled) {
+            return;
+        }
+
+        if (ball.getId() == null) {
+            throw new IllegalArgumentException(
+                    "Ball must be persisted before creating a commentary request"
+            );
+        }
+
+        EventOutbox event = new EventOutbox(
+                OutboxEventType.COMMENTARY_REQUESTED,
+                OutboxAggregateType.BALL,
+                ball.getId(),
+                ball.getMatch().getId(),
+                ball.getSequenceNumber()
+        );
+
+        eventOutboxRepository.save(event);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

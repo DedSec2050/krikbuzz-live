@@ -46,9 +46,10 @@ public class EventOutboxPublisher {
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval-ms:250}")
     public void publishPendingEvents() {
         List<EventOutbox> events = claimService.claimBatch(
-                workerId,
-                BATCH_SIZE,
-                LEASE_SECONDS
+            workerId,
+            BATCH_SIZE,
+            LEASE_SECONDS,
+            List.of(OutboxEventType.BALL_RECORDED)
         );
 
         for (EventOutbox event : events) {

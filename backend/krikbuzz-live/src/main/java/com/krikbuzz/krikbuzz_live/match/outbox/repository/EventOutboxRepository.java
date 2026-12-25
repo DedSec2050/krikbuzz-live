@@ -18,19 +18,23 @@ public interface EventOutboxRepository
     @Query(value = """
         SELECT *
         FROM event_outbox
-        WHERE (
-            status = 'PENDING'
-            AND next_attempt_at <= NOW()
-        )
-        OR (
-            status = 'PROCESSING'
-            AND locked_until < NOW()
+        WHERE event_type IN (:eventTypes)
+        AND (
+            (
+                status = 'PENDING'
+                AND next_attempt_at <= NOW()
+            )
+            OR (
+                status = 'PROCESSING'
+                AND locked_until < NOW()
+            )
         )
         ORDER BY created_at ASC, id ASC
         LIMIT :batchSize
         FOR UPDATE SKIP LOCKED
         """, nativeQuery = true)
     List<EventOutbox> claimBatch(
-            @Param("batchSize") int batchSize
+            @Param("batchSize") int batchSize,
+            @Param("eventTypes") List<String> eventTypes
     );
 }

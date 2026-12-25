@@ -1,6 +1,7 @@
 package com.krikbuzz.krikbuzz_live.match.outbox.service;
 
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.EventOutbox;
+import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxEventType;
 import com.krikbuzz.krikbuzz_live.match.outbox.repository.EventOutboxRepository;
 
 import org.springframework.stereotype.Service;
@@ -23,9 +24,23 @@ public class EventOutboxClaimService {
     public List<EventOutbox> claimBatch(
             UUID workerId,
             int batchSize,
-            long leaseSeconds
+            long leaseSeconds,
+            List<OutboxEventType> eventTypes
     ) {
-        List<EventOutbox> events = repository.claimBatch(batchSize);
+        if (eventTypes == null || eventTypes.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "At least one event type is required"
+            );
+        }
+
+        List<String> eventTypeNames = eventTypes.stream()
+                .map(Enum::name)
+                .toList();
+
+        List<EventOutbox> events = repository.claimBatch(
+                batchSize,
+                eventTypeNames
+        );
 
         Instant leaseExpiry = Instant.now().plusSeconds(leaseSeconds);
 
