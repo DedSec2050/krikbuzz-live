@@ -19,4 +19,6 @@ public interface PushSubscriptionRepository
     );
 
     void deleteByEndpointAndUser_Id(String endpoint, UUID userId);
+
+    void deleteByEndpoint(String endpoint);
 }

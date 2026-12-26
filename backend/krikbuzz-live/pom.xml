@@ -184,6 +184,13 @@
 			<version>5.1.2</version>
 		</dependency>
 
+		<!-- Apache HTTP Core: required for HttpResponse at compile time -->
+		<dependency>
+			<groupId>org.apache.httpcomponents</groupId>
+			<artifactId>httpcore</artifactId>
+			<version>4.4.15</version>
+		</dependency>
+
 		<!-- Bouncy Castle cryptographic provider -->
 		<dependency>
 			<groupId>org.bouncycastle</groupId>
@@ -197,6 +204,8 @@
 			<artifactId>jose4j</artifactId>
 			<version>0.9.6</version>
 		</dependency>
+
+		
 
 	</dependencies>
 

@@ -82,4 +82,21 @@ public class PushNotificationDeliveryStateService {
 
         return owned ? delivery : null;
     }
+
+    @Transactional
+	public boolean markFailed(
+			UUID deliveryId,
+			UUID workerId,
+			String error
+	) {
+		PushNotificationDelivery delivery =
+				getOwnedDelivery(deliveryId, workerId);
+
+		if (delivery == null) {
+			return false;
+		}
+
+		delivery.markFailed(error);
+		return true;
+	}
 }
