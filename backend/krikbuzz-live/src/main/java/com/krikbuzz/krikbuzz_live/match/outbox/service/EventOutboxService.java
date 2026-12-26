@@ -6,6 +6,8 @@ import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxAggregateType;
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxEventType;
 import com.krikbuzz.krikbuzz_live.match.outbox.repository.EventOutboxRepository;
 
+import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -69,4 +71,36 @@ public class EventOutboxService {
 
         return eventOutboxRepository.save(event);
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createCommentaryCreatedEvent(
+            UUID commentaryId,
+            UUID matchId,
+            long sequenceNumber
+    ) {
+
+        boolean alreadyExists =
+                eventOutboxRepository
+                        .existsByEventTypeAndAggregateTypeAndAggregateId(
+                                OutboxEventType.COMMENTARY_CREATED,
+                                OutboxAggregateType.AI_COMMENTARY,
+                                commentaryId
+                        );
+
+        if (alreadyExists) {
+            return;
+        }
+
+        EventOutbox event = new EventOutbox(
+                OutboxEventType.COMMENTARY_CREATED,
+                OutboxAggregateType.AI_COMMENTARY,
+                commentaryId,
+                matchId,
+                sequenceNumber
+        );
+
+        eventOutboxRepository.save(event);
+    }
+
+
 }

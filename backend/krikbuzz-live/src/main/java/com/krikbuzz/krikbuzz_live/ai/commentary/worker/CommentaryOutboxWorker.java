@@ -102,33 +102,31 @@ public class CommentaryOutboxWorker {
                     () -> commentaryProcessor.generate(ballResponse)
             );
 
-            var saved = persistenceService.persist(
-                    event.getMatchId(),
-                    event.getAggregateId(),
-                    generatedCommentary
-            );
+            var result = persistenceService.complete(
+				event.getId(),
+				WORKER_ID,
+				event.getMatchId(),
+				event.getAggregateId(),
+				event.getSequenceNumber(),
+				generatedCommentary
+			);
 
-            boolean published = stateService.markPublished(
-                    event.getId(),
-                    WORKER_ID
-            );
+			if (!result.completed()) {
+				log.warn(
+						"Worker {} no longer owns commentary event {}",
+						WORKER_ID,
+						event.getId()
+				);
+				return;
+			}
 
-            if (!published) {
-                log.warn(
-                        "Worker {} no longer owns commentary event {}",
-                        WORKER_ID,
-                        event.getId()
-                );
-                return;
-            }
+			log.info(
+					"Commentary completed for match {} sequence {}",
+					result.commentary().matchId(),
+					result.commentary().sequence()
+			);
 
-            log.info(
-                    "Commentary generated for match {} sequence {}",
-                    saved.matchId(),
-                    saved.sequence()
-            );
-
-        } catch (Exception exception) {
+        	} catch (Exception exception) {
 
             log.error(
                     "Commentary processing failed for event {}",

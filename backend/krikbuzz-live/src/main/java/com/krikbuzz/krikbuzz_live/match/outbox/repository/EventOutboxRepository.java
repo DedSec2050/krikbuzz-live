@@ -1,6 +1,8 @@
 package com.krikbuzz.krikbuzz_live.match.outbox.repository;
 
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.EventOutbox;
+import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxAggregateType;
+import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxEventType;
 
 import jakarta.persistence.LockModeType;
 
@@ -51,5 +53,11 @@ public interface EventOutboxRepository
     """)
     Optional<EventOutbox> findByIdForUpdate(
             @Param("eventId") UUID eventId
+    );
+
+    boolean existsByEventTypeAndAggregateTypeAndAggregateId(
+            OutboxEventType eventType,
+            OutboxAggregateType aggregateType,
+            UUID aggregateId
     );
 }
