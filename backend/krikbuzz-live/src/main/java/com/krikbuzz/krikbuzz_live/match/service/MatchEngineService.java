@@ -91,7 +91,8 @@ public class MatchEngineService {
                 command.runsOffBat(),
                 command.extras(),
                 command.deliveryType(),
-                command.wicketType()
+                command.wicketType(),
+                command.dismissedBatter()
         );
 
         Ball savedBall = ballRepository.save(ball);

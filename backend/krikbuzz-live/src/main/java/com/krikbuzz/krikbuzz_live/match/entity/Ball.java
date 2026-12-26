@@ -71,6 +71,9 @@ public class Ball {
     @Column(name = "wicket_type", length = 30)
     private WicketType wicketType;
 
+    @Column(name = "dismissed_batter", length = 100)
+    private String dismissedBatter;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -90,6 +93,36 @@ public class Ball {
             int extras,
             DeliveryType deliveryType,
             WicketType wicketType
+    ) {
+        this(
+                match,
+                innings,
+                sequenceNumber,
+                overNumber,
+                striker,
+                nonStriker,
+                bowler,
+                runsOffBat,
+                extras,
+                deliveryType,
+                wicketType,
+                wicketType == null ? null : striker
+        );
+    }
+
+    public Ball(
+            Match match,
+            Innings innings,
+            long sequenceNumber,
+            int overNumber,
+            String striker,
+            String nonStriker,
+            String bowler,
+            int runsOffBat,
+            int extras,
+            DeliveryType deliveryType,
+            WicketType wicketType,
+            String dismissedBatter
     ) {
         this.match = Objects.requireNonNull(match);
         this.innings = Objects.requireNonNull(innings);
@@ -125,6 +158,28 @@ public class Ball {
         this.deliveryType = Objects.requireNonNull(deliveryType);
         this.legalDelivery = deliveryType.isLegalDelivery();
         this.wicketType = wicketType;
+
+        if (wicketType == null && dismissedBatter != null) {
+            throw new IllegalArgumentException(
+                    "A dismissed batter requires a wicket"
+            );
+        }
+
+        if (wicketType != null) {
+            String dismissedName = requireName(
+                    dismissedBatter,
+                    "Dismissed batter"
+            );
+
+            if (!dismissedName.equals(this.striker)
+                    && !dismissedName.equals(this.nonStriker)) {
+                throw new IllegalArgumentException(
+                        "Dismissed batter must be the striker or non-striker"
+                );
+            }
+
+            this.dismissedBatter = dismissedName;
+        }
     }
 
     private static String requireName(String value, String field) {
@@ -204,6 +259,10 @@ public class Ball {
 
     public WicketType getWicketType() {
         return wicketType;
+    }
+
+    public String getDismissedBatter() {
+        return dismissedBatter;
     }
 
     public boolean isWicket() {

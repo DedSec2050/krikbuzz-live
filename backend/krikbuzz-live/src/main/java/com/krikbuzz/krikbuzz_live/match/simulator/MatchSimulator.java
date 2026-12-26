@@ -2,9 +2,7 @@ package com.krikbuzz.krikbuzz_live.match.simulator;
 
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
-import com.krikbuzz.krikbuzz_live.match.entity.MatchStatus;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
-import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
 import com.krikbuzz.krikbuzz_live.match.service.MatchEngineService;
 import com.krikbuzz.krikbuzz_live.match.service.RecordDeliveryCommand;
 import com.krikbuzz.krikbuzz_live.match.service.ScoreSnapshot;
@@ -13,19 +11,56 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 @Component
 public class MatchSimulator {
 
-    private static final String HOME_TEAM = "India";
-    private static final String AWAY_TEAM = "Australia";
+    private static final String INDIA = "India";
+    private static final String AUSTRALIA = "Australia";
 
-    private static final String STRIKER = "Demo Batter A";
-    private static final String NON_STRIKER = "Demo Batter B";
-    private static final String BOWLER = "Demo Bowler";
+    private static final List<String> INDIA_BATTERS = List.of(
+            "Aarav Nanduri",
+            "Rohan Vedant",
+            "Kunal Arvind",
+            "Mihir Deshpande",
+            "Nikhil Sarin",
+            "Tanish Mehta",
+            "Vivek Nayar",
+            "Arjun Devkar",
+            "Samar Iyer",
+            "Kabir Varma",
+            "Dhruv Soman"
+    );
+    private static final List<String> AUSTRALIA_BATTERS = List.of(
+            "Callum Wetherby",
+            "Bennett Carrow",
+            "Hugh Davenant",
+            "Lachlan Ainsworth",
+            "Nolan Easton",
+            "Riley Hartwell",
+            "Elliot Marlow",
+            "Cameron Bellamy",
+            "Toby Fairchild",
+            "Jasper Whitlock",
+            "Flynn Redford"
+    );
+    private static final List<String> INDIA_BOWLERS = List.of(
+            "Dev Malhotra",
+            "Ishaan Rathore",
+            "Pranav Bedi",
+            "Yash Tiwari",
+            "Aditya Kelkar"
+    );
+    private static final List<String> AUSTRALIA_BOWLERS = List.of(
+            "Mason Callaghan",
+            "Cooper Hayes",
+            "Liam Ashford",
+            "Noah Kensington",
+            "Ethan Corbett"
+    );
 
-    private final MatchRepository matchRepository;
     private final InningsRepository inningsRepository;
     private final MatchEngineService matchEngineService;
     private final DeliveryGenerator deliveryGenerator;
@@ -33,7 +68,6 @@ public class MatchSimulator {
     private final int maxOvers;
 
     public MatchSimulator(
-            MatchRepository matchRepository,
             InningsRepository inningsRepository,
             MatchEngineService matchEngineService,
             DeliveryGenerator deliveryGenerator,
@@ -42,7 +76,6 @@ public class MatchSimulator {
                     "${app.simulator.max-overs:20}"
             ) int maxOvers
     ) {
-        this.matchRepository = matchRepository;
         this.inningsRepository = inningsRepository;
         this.matchEngineService = matchEngineService;
         this.deliveryGenerator = deliveryGenerator;
@@ -54,22 +87,7 @@ public class MatchSimulator {
             fixedDelayString = "${app.simulator.interval-ms:3000}"
     )
     public void simulateDelivery() {
-        demoMatchInitializer.initialize();
-
-        Optional<Match> demoMatch = matchRepository
-                .findAllByStatusOrderByCreatedAtDesc(MatchStatus.LIVE)
-                .stream()
-                .filter(match ->
-                        HOME_TEAM.equals(match.getHomeTeam())
-                        && AWAY_TEAM.equals(match.getAwayTeam())
-                )
-                .findFirst();
-
-        if (demoMatch.isEmpty()) {
-            return;
-        }
-
-        Match match = demoMatch.get();
+        Match match = demoMatchInitializer.initialize();
 
         Optional<Innings> inningsResult = inningsRepository
                 .findByMatch_IdAndInningsNumber(
@@ -93,17 +111,31 @@ public class MatchSimulator {
         }
 
         DeliveryOutcome outcome = deliveryGenerator.generate();
+        List<String> battingLineup = battingLineup(innings.getBattingTeam());
+        List<String> bowlingLineup = bowlingLineup(innings.getBowlingTeam());
+        int wickets = innings.getWickets();
+        int strikerIndex = wickets == 0
+                ? 0
+                : Math.min(wickets + 1, battingLineup.size() - 1);
+        int nonStrikerIndex = 1;
+        int bowlerIndex = (innings.getLegalBalls() / 6) % bowlingLineup.size();
+        String striker = battingLineup.get(strikerIndex);
+        String nonStriker = battingLineup.get(nonStrikerIndex);
+        String dismissedBatter = outcome.wicketType() == null
+                ? null
+                : striker;
 
         RecordDeliveryCommand command = new RecordDeliveryCommand(
                 match.getId(),
                 innings.getId(),
-                STRIKER,
-                NON_STRIKER,
-                BOWLER,
+                striker,
+                nonStriker,
+                bowlingLineup.get(bowlerIndex),
                 outcome.runsOffBat(),
                 outcome.extras(),
                 outcome.deliveryType(),
-                outcome.wicketType()
+                outcome.wicketType(),
+                dismissedBatter
         );
 
         var recordedBall = matchEngineService.recordDelivery(command);
@@ -114,8 +146,8 @@ public class MatchSimulator {
 
         System.out.printf(
                 "MATCH: %s vs %s | Ball: %d | Score: %d/%d | Overs: %s | RR: %.2f%n",
-                HOME_TEAM,
-                AWAY_TEAM,
+                match.getHomeTeam(),
+                match.getAwayTeam(),
                 recordedBall.getSequenceNumber(),
                 score.totalRuns(),
                 score.wickets(),
@@ -130,5 +162,29 @@ public class MatchSimulator {
                     innings.getId()
             );
         }
+    }
+
+    private List<String> battingLineup(String team) {
+        if (INDIA.equals(team)) {
+            return INDIA_BATTERS;
+        }
+        if (AUSTRALIA.equals(team)) {
+            return AUSTRALIA_BATTERS;
+        }
+        throw new IllegalArgumentException(
+                "No simulated batting lineup configured for team: " + team
+        );
+    }
+
+    private List<String> bowlingLineup(String team) {
+        if (INDIA.equals(team)) {
+            return INDIA_BOWLERS;
+        }
+        if (AUSTRALIA.equals(team)) {
+            return AUSTRALIA_BOWLERS;
+        }
+        throw new IllegalArgumentException(
+                "No simulated bowling lineup configured for team: " + team
+        );
     }
 }

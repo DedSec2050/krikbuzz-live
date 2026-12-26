@@ -8,6 +8,7 @@ import com.krikbuzz.krikbuzz_live.match.entity.Ball;
 import com.krikbuzz.krikbuzz_live.match.entity.DeliveryType;
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
+import com.krikbuzz.krikbuzz_live.match.entity.WicketType;
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.EventOutbox;
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxAggregateType;
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxEventStatus;
@@ -372,6 +373,35 @@ class EventOutboxIntegrationTest {
                         )
                         .size()
         );
+    }
+
+    @Test
+    void shouldPersistTheDismissedBatterWithAWicketDelivery() {
+        Match match = createMatch();
+        Innings innings = createInnings(match);
+
+        matchEngineService.recordDelivery(
+                new RecordDeliveryCommand(
+                        match.getId(),
+                        innings.getId(),
+                        "Batter One",
+                        "Batter Two",
+                        "Bowler One",
+                        0,
+                        0,
+                        DeliveryType.NORMAL,
+                        WicketType.RUN_OUT,
+                        "Batter Two"
+                )
+        );
+
+        Ball persistedBall =
+                ballRepository.findByInnings_IdOrderBySequenceNumberAsc(
+                        innings.getId()
+                ).getFirst();
+
+        assertEquals("Batter Two", persistedBall.getDismissedBatter());
+        assertEquals(WicketType.RUN_OUT, persistedBall.getWicketType());
     }
 
     /**

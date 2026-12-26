@@ -301,6 +301,7 @@ class WebSocketSessionRegistryTest {
                 DeliveryType.NORMAL,
                 true,
                 null,
+                null,
                 Instant.EPOCH
         );
     }

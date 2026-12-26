@@ -11,34 +11,39 @@ import java.util.concurrent.ThreadLocalRandom;
 public class DeliveryGenerator {
 
     public DeliveryOutcome generate() {
+        return generateForRoll(ThreadLocalRandom.current().nextInt(100));
+    }
 
-        int roll = ThreadLocalRandom.current().nextInt(100);
+    DeliveryOutcome generateForRoll(int roll) {
+        if (roll < 0 || roll >= 100) {
+            throw new IllegalArgumentException("Roll must be between 0 and 99");
+        }
 
-        if (roll < 30) {
+        if (roll < 26) {
             return normal(0);
         }
 
-        if (roll < 55) {
+        if (roll < 51) {
             return normal(1);
         }
 
-        if (roll < 67) {
+        if (roll < 63) {
             return normal(2);
         }
 
-        if (roll < 74) {
+        if (roll < 70) {
             return normal(3);
         }
 
-        if (roll < 86) {
+        if (roll < 82) {
             return normal(4);
         }
 
-        if (roll < 94) {
+        if (roll < 90) {
             return normal(6);
         }
 
-        if (roll < 97) {
+        if (roll < 93) {
             return new DeliveryOutcome(
                     0,
                     1,
@@ -47,7 +52,7 @@ public class DeliveryGenerator {
             );
         }
 
-        if (roll < 99) {
+        if (roll < 95) {
             return new DeliveryOutcome(
                     0,
                     1,

@@ -67,6 +67,7 @@ class WebSocketFanoutServiceTest {
                 DeliveryType.NORMAL,
                 true,
                 null,
+                null,
                 Instant.EPOCH
         );
     }
