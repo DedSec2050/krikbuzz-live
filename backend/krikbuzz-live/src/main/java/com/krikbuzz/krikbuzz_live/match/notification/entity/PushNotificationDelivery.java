@@ -115,4 +115,34 @@ public class PushNotificationDelivery {
     public String getLastError() {
         return lastError;
     }
+
+    public void markProcessing(String workerId, Instant leaseExpiry) {
+        this.status = PushNotificationDeliveryStatus.PROCESSING;
+        this.lockedBy = workerId;
+        this.lockedUntil = leaseExpiry;
+        this.attempts++;
+    }
+
+    public void markSent() {
+        this.status = PushNotificationDeliveryStatus.SENT;
+        this.sentAt = Instant.now();
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.lastError = null;
+    }
+
+    public void scheduleRetry(Instant nextAttemptAt, String error) {
+        this.status = PushNotificationDeliveryStatus.PENDING;
+        this.nextAttemptAt = nextAttemptAt;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.lastError = error;
+    }
+
+    public void markFailed(String error) {
+        this.status = PushNotificationDeliveryStatus.FAILED;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.lastError = error;
+    }
 }
