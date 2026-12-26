@@ -121,7 +121,7 @@ public class AiCommentaryPersistenceService {
             );
         }
 
-        int inserted = repository.insertIfAbsent(
+        repository.insertIfAbsent(
                 matchId,
                 ballId,
                 commentaryText.trim(),
@@ -155,13 +155,7 @@ public class AiCommentaryPersistenceService {
         // Complete the request in the same transaction.
         request.markPublished();
 
-        // Retain the existing local delivery path temporarily.
-        // Phase 3.4 will replace this with Redis delivery.
-        if (inserted == 1) {
-            eventPublisher.publishEvent(
-                    new AiCommentaryCreatedEvent(response)
-            );
-        }
+        
 
         return new CompletionResult(true, response);
     }

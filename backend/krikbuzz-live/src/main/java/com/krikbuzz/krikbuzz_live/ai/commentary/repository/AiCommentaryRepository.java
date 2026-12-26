@@ -49,4 +49,18 @@ public interface AiCommentaryRepository
             @Param("provider") String provider,
             @Param("deployment") String deployment
     );
+
+
+
+    @Query("""
+        SELECT c
+        FROM AiCommentary c
+        JOIN FETCH c.match
+        JOIN FETCH c.ball
+        WHERE c.id = :commentaryId
+        """)
+    Optional<AiCommentary> findWithRelationsById(
+            @Param("commentaryId") UUID commentaryId
+    );
+
 }
