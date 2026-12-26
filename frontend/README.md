@@ -27,4 +27,4 @@ The Vite dev server runs on port `3000`. Copy `.env.example` to `.env.local` if 
 
 Authentication responses return `{ "token", "user": { "id", "name", "email", "role" } }`. Refresh is an HttpOnly cookie; the access token stays in memory and is renewed one minute before its JWT expiry. The backend must allow credentialed CORS from `http://localhost:3000`. Live scores use `/api/matches` and `/api/matches/{id}/balls`; the WebSocket endpoint is `/ws`.
 
-Start PostgreSQL and Redis using `../infra/podman-compose.yaml`, then run the Spring Boot application from `../backend/krikbuzz-live`.
+For the current split backend/data Compose setup and startup commands, follow the repository-root [deployment guide](../infra/README.md). It starts PostgreSQL and Redis from `infra/docker-compose.data.yaml` and the backend separately from `infra/docker-compose.yaml`.
