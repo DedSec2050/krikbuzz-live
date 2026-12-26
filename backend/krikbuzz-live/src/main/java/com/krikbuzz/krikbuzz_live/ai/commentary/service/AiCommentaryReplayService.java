@@ -39,7 +39,7 @@ public class AiCommentaryReplayService {
         return commentaryRepository.findAfterSequence(
                         matchId,
                         since,
-                        PageRequest.of(0, 10_000)
+                        PageRequest.of(0, 50_000)
                 )
                 .stream()
                 .map(AiCommentaryResponse::from)

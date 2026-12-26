@@ -108,7 +108,13 @@ public class WebSocketSessionRegistry {
                 connection.lastSentSeq = ball.seq();
             }
 
+            connection.pendingBalls.headMap(
+                    connection.lastSentSeq,
+                    true
+            ).clear();
+            
             connection.replaying = false;
+
 
             // Deliver live events buffered while history was loading.
             drainContiguousBalls(connection);
