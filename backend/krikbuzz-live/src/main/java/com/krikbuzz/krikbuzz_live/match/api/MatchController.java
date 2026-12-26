@@ -1,5 +1,7 @@
 package com.krikbuzz.krikbuzz_live.match.api;
 
+import com.krikbuzz.krikbuzz_live.ai.commentary.dto.AiCommentaryPageResponse;
+import com.krikbuzz.krikbuzz_live.ai.commentary.service.AiCommentaryReplayService;
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallsResponse;
 import com.krikbuzz.krikbuzz_live.match.api.dto.MatchResponse;
 import com.krikbuzz.krikbuzz_live.match.service.MatchQueryService;
@@ -14,9 +16,11 @@ import java.util.UUID;
 public class MatchController {
 
     private final MatchQueryService matchQueryService;
+    private final AiCommentaryReplayService commentaryReplayService;
 
-    public MatchController(MatchQueryService matchQueryService) {
+    public MatchController(MatchQueryService matchQueryService, AiCommentaryReplayService commentaryReplayService) {
         this.matchQueryService = matchQueryService;
+        this.commentaryReplayService = commentaryReplayService;
     }
 
     @GetMapping
@@ -30,5 +34,18 @@ public class MatchController {
             @RequestParam(defaultValue = "0") long since
     ) {
         return matchQueryService.getBalls(id, since);
+    }
+
+    @GetMapping("/{id}/commentary")
+    public AiCommentaryPageResponse getCommentary(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") long since,
+            @RequestParam(defaultValue = "50") int limit
+    ) {
+        return commentaryReplayService.getPageAfter(
+                id,
+                since,
+                limit
+        );
     }
 }

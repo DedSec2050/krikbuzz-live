@@ -1,9 +1,10 @@
+
 package com.krikbuzz.krikbuzz_live.websocket.registry;
 
 import tools.jackson.databind.ObjectMapper;
 
+import com.krikbuzz.krikbuzz_live.ai.commentary.dto.AiCommentaryResponse;
 import com.krikbuzz.krikbuzz_live.ai.commentary.dto.AiCommentaryWebSocketMessage;
-import com.krikbuzz.krikbuzz_live.chat.dto.ChatMessageResponse;
 import com.krikbuzz.krikbuzz_live.chat.dto.ChatWebSocketMessage;
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
 
@@ -14,11 +15,13 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
 
 @Component
 public class WebSocketSessionRegistry {
@@ -40,17 +43,22 @@ public class WebSocketSessionRegistry {
     public void register(
             WebSocketSession session,
             UUID matchId,
-            long since
+            long since,
+            long commentarySince
     ) {
-        WebSocketSession decorated =
+        WebSocketSession decoratedSession =
                 new ConcurrentWebSocketSessionDecorator(
                         session,
                         SEND_TIME_LIMIT_MS,
                         SEND_BUFFER_SIZE_LIMIT
                 );
 
-        ClientConnection connection =
-                new ClientConnection(decorated, matchId, since);
+        ClientConnection connection = new ClientConnection(
+                decoratedSession,
+                matchId,
+                since,
+                commentarySince
+        );
 
         connections.computeIfAbsent(
                 matchId,
@@ -76,15 +84,34 @@ public class WebSocketSessionRegistry {
                 return;
             }
 
+            // Historical balls must be delivered in sequence order.
             for (BallResponse ball : historicalBalls) {
-                if (ball.seq() > connection.lastSentSeq) {
-                    connection.pending.put(ball.seq(), ball);
+
+                if (ball.seq() <= connection.lastSentSeq) {
+                    continue;
                 }
+
+                // The database replay should contain every sequence
+                // after the supplied cursor.
+                long expectedSequence = connection.lastSentSeq + 1;
+
+                if (ball.seq() != expectedSequence) {
+                    throw new IllegalStateException(
+                            "Missing ball sequence during replay. Expected "
+                                    + expectedSequence
+                                    + " but received "
+                                    + ball.seq()
+                    );
+                }
+
+                sendBall(connection, ball);
+                connection.lastSentSeq = ball.seq();
             }
 
             connection.replaying = false;
 
-            drainContiguous(connection);
+            // Deliver live events buffered while history was loading.
+            drainContiguousBalls(connection);
         }
     }
 
@@ -92,69 +119,71 @@ public class WebSocketSessionRegistry {
 
         var matchConnections = connections.get(ball.matchId());
 
-        if (matchConnections == null) {
+        if (matchConnections == null || matchConnections.isEmpty()) {
             return;
         }
 
-        for (ClientConnection connection : matchConnections.values()) {
+        for (var entry : matchConnections.entrySet()) {
+
+            ClientConnection connection = entry.getValue();
+
             synchronized (connection) {
 
-                if (connection.replaying) {
-
-                    if (ball.seq() <= connection.lastSentSeq) {
-                        continue;
-                    }
-                    
-                    connection.pending.put(ball.seq(), ball);
-
-                    if (connection.pending.size() > MAX_PENDING_EVENTS) {
-                        close(connection);
-                    }
-
+                if (!connection.session.isOpen()) {
+                    remove(connection.session, connection.matchId);
                     continue;
                 }
 
-                connection.pending.put(ball.seq(), ball);
+                // Ignore stale or duplicate ball events.
+                if (ball.seq() <= connection.lastSentSeq) {
+                    continue;
+                }
+
+                connection.pendingBalls.put(ball.seq(), ball);
+
+                if (connection.pendingBalls.size() > MAX_PENDING_EVENTS) {
+                    close(connection);
+                    continue;
+                }
+
+                if (connection.replaying) {
+                    continue;
+                }
 
                 try {
-                    drainContiguous(connection);
+                    drainContiguousBalls(connection);
                 } catch (IOException exception) {
                     close(connection);
                 }
             }
         }
+
+        removeEmptyMatch(matchConnections, ball.matchId());
     }
 
-   
-    private ClientConnection find(String sessionId, UUID matchId) {
-        var matchConnections = connections.get(matchId);
-
-        if (matchConnections == null) {
-            return null;
-        }
-
-        return matchConnections.get(sessionId);
-    }
-
-    private void drainContiguous(ClientConnection connection)
-            throws IOException {
+    private void drainContiguousBalls(
+            ClientConnection connection
+    ) throws IOException {
 
         while (true) {
+
             long expectedSequence = connection.lastSentSeq + 1;
 
-            BallResponse next = connection.pending.get(expectedSequence);
+            BallResponse next =
+                    connection.pendingBalls.get(expectedSequence);
 
             if (next == null) {
                 return;
             }
 
-            send(connection, next);
-            connection.pending.remove(expectedSequence);
+            sendBall(connection, next);
+
+            connection.pendingBalls.remove(expectedSequence);
             connection.lastSentSeq = expectedSequence;
         }
     }
 
-    private void send(
+    private void sendBall(
             ClientConnection connection,
             BallResponse ball
     ) throws IOException {
@@ -164,52 +193,6 @@ public class WebSocketSessionRegistry {
         connection.session.sendMessage(
                 new TextMessage(payload)
         );
-    }
-
-    public void remove(WebSocketSession session, UUID matchId) {
-
-        var matchConnections = connections.get(matchId);
-
-        if (matchConnections == null) {
-            return;
-        }
-
-        matchConnections.remove(session.getId());
-
-        if (matchConnections.isEmpty()) {
-            connections.remove(matchId, matchConnections);
-        }
-    }
-
-    private void close(ClientConnection connection) {
-        try {
-            connection.session.close(CloseStatus.SERVICE_OVERLOAD);
-        } catch (IOException ignored) {
-            // The connection is already unusable.
-        }
-
-        remove(connection.session, connection.matchId);
-    }
-
-    private static final class ClientConnection {
-
-        private final WebSocketSession session;
-        private final UUID matchId;
-        private final TreeMap<Long, BallResponse> pending =
-                new TreeMap<>();
-
-        private long lastSentSeq;
-        private boolean replaying = true;
-
-        private ClientConnection(
-                WebSocketSession session,
-                UUID matchId,
-                long since
-        ) {
-            this.session = session;
-            this.matchId = matchId;
-            this.lastSentSeq = since;
-        }
     }
 
     public void broadcastChat(
@@ -227,7 +210,7 @@ public class WebSocketSessionRegistry {
 
         try {
             payload = objectMapper.writeValueAsString(message);
-        } catch (RuntimeException exception) {
+        } catch (Exception exception) {
             throw new IllegalStateException(
                     "Failed to serialize chat message",
                     exception
@@ -243,36 +226,19 @@ public class WebSocketSessionRegistry {
             synchronized (connection) {
 
                 if (!connection.session.isOpen()) {
-                    // Remove closed sessions from the registry to avoid memory leaks and unnecessary processing.
-                    matchConnections.remove(entry.getKey(), connection);
+                    remove(connection.session, matchId);
                     continue;
                 }
 
                 try {
                     connection.session.sendMessage(textMessage);
-
-                } catch (Exception exception) {
-
-                    try{
-                        if(connection.session.isOpen()){
-                            connection.session.close(
-                                org.springframework.web.socket.CloseStatus.SERVER_ERROR 
-                            );
-                        }
-                    } catch (Exception closeException) {
-                        // Ignore close exception
-                    } finally {
-                        matchConnections.remove(entry.getKey(), connection);
-                    }
-
-                    
+                } catch (IOException exception) {
+                    close(connection);
                 }
             }
         }
 
-        if (matchConnections.isEmpty()) {
-            connections.remove(matchId, matchConnections);
-        }
+        removeEmptyMatch(matchConnections, matchId);
     }
 
     public void broadcastCommentary(
@@ -286,18 +252,7 @@ public class WebSocketSessionRegistry {
             return;
         }
 
-        String payload;
-
-        try {
-            payload = objectMapper.writeValueAsString(message);
-        } catch (RuntimeException exception) {
-            throw new IllegalStateException(
-                    "Failed to serialize AI commentary",
-                    exception
-            );
-        }
-
-        TextMessage textMessage = new TextMessage(payload);
+        AiCommentaryResponse commentary = message.commentary();
 
         for (var entry : matchConnections.entrySet()) {
 
@@ -306,36 +261,213 @@ public class WebSocketSessionRegistry {
             synchronized (connection) {
 
                 if (!connection.session.isOpen()) {
-                    matchConnections.remove(entry.getKey(), connection);
+                    remove(connection.session, matchId);
+                    continue;
+                }
+
+                // A commentary event may arrive from both replay and Redis.
+                if (connection.deliveredCommentaryIds.contains(commentary.id())) {
+                    continue;
+                }
+
+                if (connection.commentaryReplaying) {
+
+                    connection.pendingCommentary.putIfAbsent(
+                            commentary.sequence(),
+                            message
+                    );
+
+                    if (connection.pendingCommentary.size() > MAX_PENDING_EVENTS) {
+                        close(connection);
+                    }
+
                     continue;
                 }
 
                 try {
-
-                    connection.session.sendMessage(textMessage);
-
-                } catch (Exception exception) {
-
-                    try {
-                        if (connection.session.isOpen()) {
-                            connection.session.close(
-                                    CloseStatus.SERVER_ERROR
-                            );
-                        }
-                    } catch (Exception closeException) {
-                        // Ignore close exception.
-                    } finally {
-                        matchConnections.remove(
-                                entry.getKey(),
-                                connection
-                        );
-                    }
+                    sendCommentary(connection, message);
+                } catch (IOException exception) {
+                    close(connection);
                 }
             }
         }
 
+        removeEmptyMatch(matchConnections, matchId);
+    }
+
+    public void completeCommentaryReplay(
+            String sessionId,
+            UUID matchId,
+            List<AiCommentaryWebSocketMessage> historicalCommentary
+    ) throws IOException {
+
+        ClientConnection connection = find(sessionId, matchId);
+
+        if (connection == null) {
+            return;
+        }
+
+        synchronized (connection) {
+
+            if (!connection.commentaryReplaying) {
+                return;
+            }
+
+            /*
+             * Merge historical commentary and live commentary received
+             * during replay into a sequence-ordered temporary map.
+             *
+             * This map is separate from the bounded live-event buffer.
+             */
+            TreeMap<Long, AiCommentaryWebSocketMessage> replay =
+                    new TreeMap<>();
+
+            for (AiCommentaryWebSocketMessage message : historicalCommentary) {
+
+                AiCommentaryResponse commentary = message.commentary();
+
+                if (commentary.sequence() <= connection.lastSentCommentarySeq) {
+                    continue;
+                }
+
+                if (connection.deliveredCommentaryIds.contains(commentary.id())) {
+                    continue;
+                }
+
+                replay.putIfAbsent(commentary.sequence(), message);
+            }
+
+            // Merge events received from Redis while history was loading.
+            for (Map.Entry<Long, AiCommentaryWebSocketMessage> entry
+                    : connection.pendingCommentary.entrySet()) {
+
+                AiCommentaryResponse commentary = entry.getValue().commentary();
+
+                if (connection.deliveredCommentaryIds.contains(commentary.id())) {
+                    continue;
+                }
+
+                replay.putIfAbsent(entry.getKey(), entry.getValue());
+            }
+
+            connection.pendingCommentary.clear();
+
+            // Send the merged commentary in ascending sequence order.
+            for (AiCommentaryWebSocketMessage message : replay.values()) {
+                sendCommentary(connection, message);
+            }
+
+            connection.commentaryReplaying = false;
+        }
+    }
+
+    private void sendCommentary(
+            ClientConnection connection,
+            AiCommentaryWebSocketMessage message
+    ) throws IOException {
+
+        AiCommentaryResponse commentary = message.commentary();
+
+        if (connection.deliveredCommentaryIds.contains(commentary.id())) {
+            return;
+        }
+
+        String payload = objectMapper.writeValueAsString(message);
+
+        connection.session.sendMessage(
+                new TextMessage(payload)
+        );
+
+        // Mark delivered only after the send succeeds.
+        connection.deliveredCommentaryIds.add(commentary.id());
+
+        connection.lastSentCommentarySeq = Math.max(
+                connection.lastSentCommentarySeq,
+                commentary.sequence()
+        );
+    }
+
+    private ClientConnection find(
+            String sessionId,
+            UUID matchId
+    ) {
+        var matchConnections = connections.get(matchId);
+
+        if (matchConnections == null) {
+            return null;
+        }
+
+        return matchConnections.get(sessionId);
+    }
+
+    public void remove(
+            WebSocketSession session,
+            UUID matchId
+    ) {
+
+        var matchConnections = connections.get(matchId);
+
+        if (matchConnections == null) {
+            return;
+        }
+
+        matchConnections.remove(session.getId());
+
+        removeEmptyMatch(matchConnections, matchId);
+    }
+
+    private void removeEmptyMatch(
+            ConcurrentHashMap<String, ClientConnection> matchConnections,
+            UUID matchId
+    ) {
+
         if (matchConnections.isEmpty()) {
             connections.remove(matchId, matchConnections);
+        }
+    }
+
+    private void close(ClientConnection connection) {
+
+        try {
+            if (connection.session.isOpen()) {
+                connection.session.close(CloseStatus.SERVICE_OVERLOAD);
+            }
+        } catch (IOException ignored) {
+            // The connection is already unusable.
+        } finally {
+            remove(connection.session, connection.matchId);
+        }
+    }
+
+    private static final class ClientConnection {
+
+        private final WebSocketSession session;
+        private final UUID matchId;
+
+        private final TreeMap<Long, BallResponse> pendingBalls =
+                new TreeMap<>();
+
+        private final TreeMap<Long, AiCommentaryWebSocketMessage>
+                pendingCommentary = new TreeMap<>();
+
+        private final Set<UUID> deliveredCommentaryIds = new HashSet<>();
+
+        private long lastSentSeq;
+        private long lastSentCommentarySeq;
+
+        private boolean replaying = true;
+        private boolean commentaryReplaying = true;
+
+        private ClientConnection(
+                WebSocketSession session,
+                UUID matchId,
+                long since,
+                long commentarySince
+        ) {
+            this.session = session;
+            this.matchId = matchId;
+            this.lastSentSeq = since;
+            this.lastSentCommentarySeq = commentarySince;
         }
     }
 }

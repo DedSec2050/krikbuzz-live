@@ -1,11 +1,13 @@
 package com.krikbuzz.krikbuzz_live.websocket.handler;
 
+import com.krikbuzz.krikbuzz_live.ai.commentary.service.AiCommentaryReplayService;
 import com.krikbuzz.krikbuzz_live.websocket.auth.WebSocketAuthInterceptor;
 import com.krikbuzz.krikbuzz_live.websocket.registry.WebSocketSessionRegistry;
 import com.krikbuzz.krikbuzz_live.websocket.service.BallReplayService;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
@@ -16,43 +18,68 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
 
     private final WebSocketSessionRegistry registry;
     private final BallReplayService replayService;
+    private final AiCommentaryReplayService commentaryReplayService;
 
     public MatchWebSocketHandler(
             WebSocketSessionRegistry registry,
-            BallReplayService replayService
+            BallReplayService replayService,
+            AiCommentaryReplayService commentaryReplayService
     ) {
         this.registry = registry;
         this.replayService = replayService;
+        this.commentaryReplayService = commentaryReplayService;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session)
             throws Exception {
 
-        UUID matchId = (UUID) session.getAttributes()
+        Object matchIdAttribute = session.getAttributes()
                 .get(WebSocketAuthInterceptor.MATCH_ID);
 
-        Long since = (Long) session.getAttributes()
+        Object sinceAttribute = session.getAttributes()
                 .get(WebSocketAuthInterceptor.SINCE);
 
-        if (matchId == null || since == null) {
+        Object commentarySinceAttribute = session.getAttributes()
+                .get(WebSocketAuthInterceptor.COMMENTARY_SINCE);
+
+        if (!(matchIdAttribute instanceof UUID matchId)
+                || !(sinceAttribute instanceof Long since)
+                || since < 0) {
             session.close(CloseStatus.BAD_DATA);
             return;
         }
 
-        // Register first, so new deliveries are buffered during replay.
-        registry.register(session, matchId, since);
+        long commentarySince = commentarySinceAttribute instanceof Long value
+                ? value
+                : 0L;
+
+        if (commentarySince < 0) {
+            session.close(CloseStatus.BAD_DATA);
+            return;
+        }
+
+        registry.register(session, matchId, since, commentarySince);
 
         try {
-            var historicalBalls = replayService.getBallsAfter(
-                    matchId,
-                    since
-            );
+            var historicalBalls = replayService.getBallsAfter(matchId, since);
 
             registry.completeReplay(
                     session.getId(),
                     matchId,
                     historicalBalls
+            );
+
+            var historicalCommentary =
+                    commentaryReplayService.getAllAfter(
+                            matchId,
+                            commentarySince
+                    );
+
+            registry.completeCommentaryReplay(
+                    session.getId(),
+                    matchId,
+                    historicalCommentary
             );
 
         } catch (Exception exception) {
@@ -69,11 +96,8 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
     @Override
     protected void handleTextMessage(
             WebSocketSession session,
-            org.springframework.web.socket.TextMessage message
+            TextMessage message
     ) throws Exception {
-
-        // This endpoint is a server-to-client delivery feed.
-        // Client messages are not supported.
         session.close(CloseStatus.NOT_ACCEPTABLE);
     }
 

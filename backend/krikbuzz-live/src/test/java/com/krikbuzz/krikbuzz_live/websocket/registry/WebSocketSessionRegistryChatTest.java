@@ -8,14 +8,15 @@ import com.krikbuzz.krikbuzz_live.chat.dto.ChatWebSocketMessage;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -35,10 +36,6 @@ class WebSocketSessionRegistryChatTest {
 
         matchId = UUID.randomUUID();
 
-        whenSerializationSucceeds();
-    }
-
-    private void whenSerializationSucceeds() {
         try {
             when(objectMapper.writeValueAsString(
                     any(ChatWebSocketMessage.class)
@@ -68,8 +65,13 @@ class WebSocketSessionRegistryChatTest {
 
         when(session.getId()).thenReturn(sessionId);
         when(session.isOpen()).thenReturn(true);
+        when(session.getAttributes()).thenReturn(new HashMap<>());
 
         return session;
+    }
+
+    private void register(WebSocketSession session, UUID targetMatchId) {
+        registry.register(session, targetMatchId, 0, 0);
     }
 
     @Test
@@ -78,7 +80,7 @@ class WebSocketSessionRegistryChatTest {
 
         WebSocketSession session = createSession("fan-1");
 
-        registry.register(session, matchId, 0);
+        register(session, matchId);
 
         registry.broadcastChat(
                 matchId,
@@ -97,9 +99,9 @@ class WebSocketSessionRegistryChatTest {
         WebSocketSession secondFan = createSession("fan-2");
         WebSocketSession thirdFan = createSession("fan-3");
 
-        registry.register(firstFan, matchId, 0);
-        registry.register(secondFan, matchId, 0);
-        registry.register(thirdFan, matchId, 0);
+        register(firstFan, matchId);
+        register(secondFan, matchId);
+        register(thirdFan, matchId);
 
         registry.broadcastChat(
                 matchId,
@@ -123,8 +125,8 @@ class WebSocketSessionRegistryChatTest {
         WebSocketSession secondMatchFan =
                 createSession("fan-match-2");
 
-        registry.register(firstMatchFan, matchId, 0);
-        registry.register(secondMatchFan, anotherMatchId, 0);
+        register(firstMatchFan, matchId);
+        register(secondMatchFan, anotherMatchId);
 
         registry.broadcastChat(
                 matchId,
@@ -151,8 +153,8 @@ class WebSocketSessionRegistryChatTest {
                 .when(failingFan)
                 .sendMessage(any(TextMessage.class));
 
-        registry.register(failingFan, matchId, 0);
-        registry.register(healthyFan, matchId, 0);
+        register(failingFan, matchId);
+        register(healthyFan, matchId);
 
         registry.broadcastChat(
                 matchId,
@@ -160,7 +162,6 @@ class WebSocketSessionRegistryChatTest {
         );
 
         verify(failingFan).sendMessage(any(TextMessage.class));
-
         verify(healthyFan).sendMessage(any(TextMessage.class));
     }
 
@@ -169,7 +170,7 @@ class WebSocketSessionRegistryChatTest {
 
         ChatWebSocketMessage message = createMessage(matchId);
 
-        org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+        assertDoesNotThrow(
                 () -> registry.broadcastChat(matchId, message)
         );
 

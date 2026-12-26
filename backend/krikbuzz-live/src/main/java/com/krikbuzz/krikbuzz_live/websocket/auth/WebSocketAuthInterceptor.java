@@ -24,6 +24,7 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
     public static final String SINCE = "since";
     public static final String USER_EMAIL = "userEmail";
     public static final String USER_ROLE = "userRole";
+    public static final String COMMENTARY_SINCE = "commentarySince";
 
     private final JwtDecoder jwtDecoder;
     private final MatchRepository matchRepository;
@@ -76,6 +77,19 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
                 return false;
             }
 
+            String commentarySinceValue =
+                    queryParams.getFirst(COMMENTARY_SINCE);
+
+            long commentarySince = commentarySinceValue == null
+                    ? 0
+                    : Long.parseLong(commentarySinceValue);
+
+            if (commentarySince < 0
+                    || commentarySince > match.get().getLastBallSeq()) {
+                response.setStatusCode(HttpStatus.BAD_REQUEST);
+                return false;
+            }
+
             if (since > match.get().getLastBallSeq()) {
                 response.setStatusCode(HttpStatus.BAD_REQUEST);
                 return false;
@@ -103,7 +117,7 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
             attributes.put(SINCE, since);
             attributes.put(USER_EMAIL, email);
             attributes.put(USER_ROLE, role);
-
+            attributes.put(COMMENTARY_SINCE, commentarySince);
             return true;
 
         } catch (IllegalArgumentException | JwtException exception) {
