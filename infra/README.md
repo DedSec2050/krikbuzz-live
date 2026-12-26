@@ -65,4 +65,13 @@ podman compose --env-file .env -f infra\docker-compose.yaml down
 podman compose --env-file .env -f infra\docker-compose.data.yaml down
 ```
 
-The Docker build skips Maven test execution; run the backend test suite in CI before publishing the image. Configure the deployed frontend's `VITE_API_URL` to use the public HTTPS API origin.
+## Publish the backend image to Docker Hub
+
+Create a public Docker Hub repository named `krikbuzz-live-backend`. In the GitHub repository, add these Actions secrets under **Settings > Secrets and variables > Actions**:
+
+- `DOCKERHUB_USERNAME`: your Docker Hub username
+- `DOCKERHUB_TOKEN`: a Docker Hub access token with permission to push images
+
+The workflow at `.github/workflows/publish-backend-image.yml` runs on every push to the `dev` branch. It builds only `backend/krikbuzz-live` and publishes `latest`, `dev`, and commit-specific `sha-<commit>` tags. The Dockerfile skips Maven tests; run the backend test suite separately before publishing when required.
+
+Configure the deployed frontend's `VITE_API_URL` to use the public HTTPS API origin.
