@@ -104,6 +104,7 @@ interface MatchStore {
   askError: string | null
   askAnswer: string | null
   loadMatchCentre: () => Promise<void>
+  refreshMatchList: () => Promise<void>
   disconnect: () => void
   sendChat: (text: string) => Promise<void>
   submitPrediction: (innings: number, over: number, bucket: string) => Promise<void>
@@ -387,9 +388,20 @@ export const useMatchStore = create<MatchStore>((set) => ({
       const activeMatch = matches.find((match) => match.status === 'LIVE') ?? null
       if (!activeMatch) {
         disconnectSocket()
-        set({ matches, activeMatch: null, balls: [], loading: false })
+        set({
+          matches,
+          activeMatch: null,
+          balls: [],
+          chatMessages: [],
+          commentary: [],
+          leaderboard: [],
+          loading: false,
+        })
         return
       }
+
+      const previousMatchId = useMatchStore.getState().activeMatch?.id
+      if (previousMatchId !== activeMatch.id) disconnectSocket()
 
       const since = Math.max(0, activeMatch.lastBallSeq - 24)
       const [ballResult, chatResult, leaderboardResult] = await Promise.allSettled([
@@ -417,6 +429,9 @@ export const useMatchStore = create<MatchStore>((set) => ({
         activeMatch: currentMatch,
         balls: initialBalls.slice(-40),
         chatMessages: chatResult.status === 'fulfilled' ? chatResult.value.messages.slice(-100) : [],
+        commentary: previousMatchId === currentMatch.id
+          ? useMatchStore.getState().commentary
+          : [],
         leaderboard: leaderboardResult.status === 'fulfilled' ? leaderboardResult.value.leaderboard : [],
         loading: false,
         error: ballResult.status === 'rejected'
@@ -438,6 +453,41 @@ export const useMatchStore = create<MatchStore>((set) => ({
       set({
         loading: false,
         error: error instanceof Error ? error.message : 'Could not load the live match.',
+      })
+    }
+  },
+  refreshMatchList: async () => {
+    const currentState = useMatchStore.getState()
+    if (currentState.loading) return
+
+    try {
+      const serverMatches = await apiGet<MatchSummary[]>('/matches')
+      const latestState = useMatchStore.getState()
+      const latestMatches = serverMatches.map((serverMatch) => {
+        const currentMatch = latestState.matches.find((match) => match.id === serverMatch.id)
+        if (!currentMatch || currentMatch.lastBallSeq <= serverMatch.lastBallSeq) return serverMatch
+        return {
+          ...serverMatch,
+          currentInnings: currentMatch.currentInnings,
+          lastBallSeq: currentMatch.lastBallSeq,
+          innings: currentMatch.innings,
+        }
+      })
+      const nextActiveMatch = latestMatches.find((match) => match.status === 'LIVE') ?? null
+
+      if (nextActiveMatch?.id !== latestState.activeMatch?.id) {
+        await useMatchStore.getState().loadMatchCentre()
+        return
+      }
+
+      set({
+        matches: latestMatches,
+        activeMatch: nextActiveMatch,
+        error: null,
+      })
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Could not refresh the match list.',
       })
     }
   },

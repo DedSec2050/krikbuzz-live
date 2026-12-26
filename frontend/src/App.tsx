@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Activity,
-  Bell,
   Check,
   ChevronDown,
   CircleDot,
@@ -23,6 +22,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from './authStore'
 import { useMatchStore, type MatchSummary } from './matchStore'
+import { MatchWicketAlertControl, NotificationControl } from './NotificationControls'
 import DocsPage from './DocsPage'
 import './App.css'
 
@@ -92,7 +92,7 @@ function Header() {
           <a className="nav-link" href="/docs">API docs</a>
         </nav>
         <div className="header-actions">
-          <button className="icon-button notification-button" aria-label="Notifications"><Bell size={18} /><i /></button>
+          <NotificationControl />
           {user ? (
             <div className="signed-in">
               <span className="avatar"><UserRound size={17} /></span>
@@ -114,6 +114,27 @@ function Header() {
       </div>
     </header>
   )
+}
+
+function useMatchListRefresh(enabled: boolean) {
+  const refreshMatchList = useMatchStore((state) => state.refreshMatchList)
+
+  useEffect(() => {
+    if (!enabled) return
+
+    let refreshing = false
+    const refresh = () => {
+      if (refreshing || document.visibilityState === 'hidden') return
+      refreshing = true
+      void refreshMatchList().finally(() => { refreshing = false })
+    }
+    const intervalId = window.setInterval(refresh, 15_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [enabled, refreshMatchList])
 }
 
 function teamScore(match: MatchSummary, team: string) {
@@ -149,6 +170,7 @@ function MatchCard({ match }: { match: MatchSummary }) {
         </div>
       </div>
       <p className="match-note">{match.venue} · {match.lastBallSeq} deliveries</p>
+      <MatchWicketAlertControl matchId={match.id} />
     </article>
   )
 }
@@ -165,6 +187,8 @@ function HomePage() {
   const loadMatchCentre = useMatchStore((state) => state.loadMatchCentre)
   const disconnect = useMatchStore((state) => state.disconnect)
   const tabs = ['All matches', 'International', 'T20 League', 'Women']
+
+  useMatchListRefresh(hasSession)
 
   useEffect(() => {
     if (!hasSession) {
@@ -297,6 +321,7 @@ function LiveMatchCentre() {
   const socketStatus = useMatchStore((state) => state.socketStatus)
   const chatError = useMatchStore((state) => state.chatError)
   const predictionError = useMatchStore((state) => state.predictionError)
+  const matchError = useMatchStore((state) => state.error)
   const askError = useMatchStore((state) => state.askError)
   const askAnswer = useMatchStore((state) => state.askAnswer)
   const sendChat = useMatchStore((state) => state.sendChat)
@@ -349,6 +374,7 @@ function LiveMatchCentre() {
           <Activity size={20} />
           <div><h2>Match centre</h2><p>Live match data will appear here when a match is available.</p></div>
         </div>
+        {matchError && <p className="match-refresh-error" role="alert">{matchError}</p>}
       </section>
     )
   }
@@ -398,6 +424,7 @@ function LiveMatchCentre() {
         <div><div className="section-kicker"><Activity size={13} /> {isAdmin ? 'ADMIN MATCH OPERATIONS' : 'YOUR MATCH CENTRE'}</div><h2>{isAdmin ? <>Match <span>overview.</span></> : <>Stay in the <span>moment.</span></>}</h2></div>
         <div className={`connection-state ${socketStatus}`}><i />{socketStatus === 'live' ? 'Connected live' : socketStatus === 'reconnecting' ? 'Reconnecting…' : socketStatus === 'connecting' ? 'Connecting…' : 'Offline'}</div>
       </div>
+      {matchError && <p className="match-refresh-error" role="alert">{matchError}</p>}
       {isAdmin && (
         <div className="admin-overview" aria-label="Live match operations overview">
           <div className="admin-overview-heading"><ShieldCheck size={17} /><div><strong>Live match monitoring</strong><span>Read-only operations view · server simulator manages deliveries</span></div></div>
@@ -571,6 +598,8 @@ function MatchCentrePage() {
   const [sessionRestoreFinished, setSessionRestoreFinished] = useState(false)
   const loadMatchCentre = useMatchStore((state) => state.loadMatchCentre)
   const disconnect = useMatchStore((state) => state.disconnect)
+
+  useMatchListRefresh(Boolean(accessToken && user))
 
   useEffect(() => {
     let active = true

@@ -6,7 +6,8 @@ info:
   description: |
     The Krikbuzz Live API provides match scorecards and ball-by-ball updates,
     authentication, match predictions, leaderboards, chat, and an AI match
-    assistant.
+    assistant. It also supports browser push subscriptions and per-match
+    wicket-alert preferences when the backend Web Push configuration is enabled.
 
     Protected HTTP operations use an access token returned by signup, login,
     or refresh. Send it as `Authorization: Bearer <token>`. Signup, login,
@@ -42,6 +43,8 @@ tags:
     description: Match-room chat history and message submission.
   - name: Match assistant
     description: Questions answered using the selected match context.
+  - name: Notifications
+    description: Browser push subscriptions and per-match wicket-alert preferences.
 paths:
   /api/health:
     get:
@@ -431,6 +434,105 @@ paths:
           description: A valid access token is required.
         "403":
           description: The account must have the fan or admin role.
+        "404":
+          description: No match exists for the supplied identifier.
+
+  /api/notifications/vapid-public-key:
+    get:
+      tags: [Notifications]
+      operationId: getWebPushPublicKey
+      summary: Get the Web Push application server key
+      description: |
+        Returns the VAPID public key required by the browser Push API. Web Push
+        delivery must be enabled and configured with the VAPID public/private
+        key pair, a VAPID subject, and the frontend URL. Browser clients also
+        need notification permission and a secure origin (HTTPS, or localhost).
+      responses:
+        "200":
+          description: The configured VAPID public key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VapidPublicKeyResponse"
+        "401":
+          description: A valid access token is required.
+        "503":
+          description: Web Push is not configured.
+
+  /api/notifications/push-subscriptions:
+    post:
+      tags: [Notifications]
+      operationId: registerPushSubscription
+      summary: Register a browser push subscription
+      description: Associates a browser subscription with the authenticated user. Push subscription endpoints must use HTTPS.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionRequest"
+            example:
+              endpoint: https://push-service.example/subscription/opaque-id
+              keys:
+                p256dh: "BPM...base64url..."
+                auth: "eE...base64url..."
+      responses:
+        "201":
+          description: Subscription registered. No response body is returned.
+        "400":
+          description: The endpoint or subscription keys are invalid.
+        "401":
+          description: A valid access token is required.
+        "409":
+          description: The endpoint is already registered to another user.
+    delete:
+      tags: [Notifications]
+      operationId: deletePushSubscription
+      summary: Remove a browser push subscription
+      description: Deletes the matching subscription belonging to the authenticated user. The client should also unsubscribe the browser subscription.
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: Push subscription endpoint to remove.
+          schema:
+            type: string
+            maxLength: 2048
+      responses:
+        "204":
+          description: Subscription removed, if it belonged to the authenticated user.
+        "400":
+          description: The endpoint query parameter is missing.
+        "401":
+          description: A valid access token is required.
+
+  /api/matches/{matchId}/notifications:
+    put:
+      tags: [Notifications]
+      operationId: updateMatchNotificationPreference
+      summary: Set wicket alerts for a match
+      description: Creates or updates the authenticated user's wicket-alert preference for a match. There is currently no endpoint to read the preference.
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchNotificationPreferenceRequest"
+            example:
+              wicketsEnabled: true
+      responses:
+        "200":
+          description: Preference saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchNotificationPreferenceResponse"
+        "400":
+          description: The wicketsEnabled field is missing or invalid.
+        "401":
+          description: A valid access token is required.
         "404":
           description: No match exists for the supplied identifier.
 
@@ -874,6 +976,50 @@ components:
         answer:
           type: string
           description: Match-grounded answer or a fallback message if a verified answer is unavailable.
+    VapidPublicKeyResponse:
+      type: object
+      required: [publicKey]
+      properties:
+        publicKey:
+          type: string
+          description: Base64url-encoded VAPID public key used when creating the browser subscription.
+    PushSubscriptionRequest:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          maxLength: 2048
+          description: HTTPS push service endpoint returned by the browser.
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+              maxLength: 255
+              pattern: "^[A-Za-z0-9_-]+$"
+            auth:
+              type: string
+              maxLength: 255
+              pattern: "^[A-Za-z0-9_-]+$"
+    MatchNotificationPreferenceRequest:
+      type: object
+      required: [wicketsEnabled]
+      properties:
+        wicketsEnabled:
+          type: boolean
+          description: Whether this user should receive wicket alerts for the match.
+    MatchNotificationPreferenceResponse:
+      type: object
+      required: [matchId, wicketsEnabled]
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        wicketsEnabled:
+          type: boolean
+          description: Saved wicket-alert preference.
 
 security:
   - BearerAuth: []

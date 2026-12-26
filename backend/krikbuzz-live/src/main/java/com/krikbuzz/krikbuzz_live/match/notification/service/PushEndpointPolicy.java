@@ -13,7 +13,7 @@ public class PushEndpointPolicy {
     private final List<String> allowedHostSuffixes;
 
     public PushEndpointPolicy(
-            @Value("${app.web-push.allowed-host-suffixes}")
+            @Value("${app.web-push.allowed-host-suffixes:fcm.googleapis.com,push.services.mozilla.com,notify.windows.com,web.push.apple.com}")
             List<String> allowedHostSuffixes
     ) {
         this.allowedHostSuffixes = allowedHostSuffixes.stream()

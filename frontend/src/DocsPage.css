@@ -166,7 +166,7 @@
 .docs-endpoint-route { display: flex; min-width: 0; align-items: center; gap: 9px; }
 .docs-endpoint-route > code { overflow-wrap: anywhere; color: #354739; font-family: "Cascadia Code", Consolas, monospace; font-size: 9px; font-weight: 650; }
 .docs-method { display: inline-flex; min-width: 38px; min-height: 21px; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 4px; font-size: 7px; font-weight: 850; letter-spacing: .5px; }
-.method-get { color: #4f7b64; background: #e7f2e9; }.method-post { color: #957145; background: #fbf0df; }
+.method-get { color: #4f7b64; background: #e7f2e9; }.method-post { color: #957145; background: #fbf0df; }.method-put { color: #55748d; background: #e8f0f7; }.method-delete { color: #a45b50; background: #f9ece9; }
 .docs-access { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; color: #7b887b; font-size: 7px; font-weight: 650; }
 .docs-access svg { color: #8c9d77; }
 .docs-endpoint-body { padding: 13px; }
