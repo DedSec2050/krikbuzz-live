@@ -76,7 +76,7 @@ public class EventOutboxPublisher {
 
             redisPublisher.publish(response);
 
-            stateService.markPublished(event.getId());
+            stateService.markPublished(event.getId(), workerId);
 
         } catch (Exception exception) {
             log.error(
@@ -88,6 +88,7 @@ public class EventOutboxPublisher {
             try {
                 stateService.recordFailure(
                         event.getId(),
+                        workerId,
                         exception.getMessage() == null
                                 ? exception.getClass().getSimpleName()
                                 : exception.getMessage()

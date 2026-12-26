@@ -1,6 +1,8 @@
+
 package com.krikbuzz.krikbuzz_live.match.outbox.service;
 
 import com.krikbuzz.krikbuzz_live.match.outbox.entity.EventOutbox;
+import com.krikbuzz.krikbuzz_live.match.outbox.entity.OutboxEventStatus;
 import com.krikbuzz.krikbuzz_live.match.outbox.repository.EventOutboxRepository;
 
 import org.springframework.stereotype.Service;
@@ -21,18 +23,34 @@ public class EventOutboxStateService {
     }
 
     @Transactional
-    public void markPublished(UUID eventId) {
-        EventOutbox event = getEvent(eventId);
+    public boolean markPublished(UUID eventId, UUID workerId) {
+
+        EventOutbox event = getOwnedEvent(eventId, workerId);
+
+        if (event == null) {
+            return false;
+        }
+
         event.markPublished();
+        return true;
     }
 
     @Transactional
-    public void recordFailure(UUID eventId, String error) {
-        EventOutbox event = getEvent(eventId);
+    public boolean recordFailure(
+            UUID eventId,
+            UUID workerId,
+            String error
+    ) {
+
+        EventOutbox event = getOwnedEvent(eventId, workerId);
+
+        if (event == null) {
+            return false;
+        }
 
         if (event.getAttempts() >= MAX_ATTEMPTS) {
             event.markFailed(error);
-            return;
+            return true;
         }
 
         long exponent = Math.min(event.getAttempts(), 6);
@@ -42,12 +60,24 @@ public class EventOutboxStateService {
                 Instant.now().plusSeconds(delaySeconds),
                 error
         );
+
+        return true;
     }
 
-    private EventOutbox getEvent(UUID eventId) {
-        return repository.findById(eventId)
+    private EventOutbox getOwnedEvent(
+            UUID eventId,
+            UUID workerId
+    ) {
+
+        EventOutbox event = repository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Outbox event not found: " + eventId
                 ));
+
+        boolean owned =
+                event.getStatus() == OutboxEventStatus.PROCESSING
+                && workerId.toString().equals(event.getLockedBy());
+
+        return owned ? event : null;
     }
 }
