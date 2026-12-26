@@ -113,6 +113,9 @@ public class MatchEngineService {
 
 		// Durable event: same PostgreSQL transaction.
 		eventOutboxService.createCommentaryRequestedEvent(savedBall);
+		
+		// Durable event: same PostgreSQL transaction.
+		eventOutboxService.createWicketRecordedEvent(savedBall);
 
 		// Keep the existing event flow for now.
 		eventPublisher.publishEvent(

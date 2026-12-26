@@ -102,5 +102,29 @@ public class EventOutboxService {
         eventOutboxRepository.save(event);
     }
 
+   @Transactional(propagation = Propagation.MANDATORY)
+    public void createWicketRecordedEvent(Ball ball) {
 
+        if (!ball.isWicket()) {
+            return;
+        }
+
+        if (ball.getId() == null) {
+            throw new IllegalArgumentException(
+                    "Ball must be persisted before creating a wicket event"
+            );
+        }
+
+        EventOutbox event = new EventOutbox(
+                OutboxEventType.WICKET_RECORDED,
+                OutboxAggregateType.BALL,
+                ball.getId(),
+                ball.getMatch().getId(),
+                ball.getSequenceNumber()
+        );
+
+        eventOutboxRepository.save(event);
+    }
+
+    
 }
