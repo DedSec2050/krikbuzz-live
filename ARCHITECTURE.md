@@ -263,7 +263,7 @@ Create the shared network once, start the data stack, then start the backend. Fr
 ```powershell
 podman network create krikbuzz-network
 podman compose --env-file .env -f infra\docker-compose.data.yaml up -d
-podman compose --env-file .env -f infra\docker-compose.yaml up --build -d
+podman compose --env-file .env.deploy -f infra\docker-compose.yaml up --build -d
 ```
 
 Use the corresponding `down` commands without `-v` to stop services while preserving database and Redis volumes. Replace `podman` with `docker` when using Docker Compose. The backend container listens on port `8080`; Compose binds it to localhost for a TLS reverse proxy. Forward WebSocket upgrades through the proxy as well as HTTPS API requests.

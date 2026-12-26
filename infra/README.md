@@ -28,9 +28,22 @@ bash ./scripts/sync-properties-to-env.sh
 
 Use `--what-if` to preview, `--fill-empty` to populate blank entries, or `--overwrite` to replace existing values with property-file values. It also preserves existing values by default and never prints them.
 
+## Remote VM deployment
+
+Use the root `.env` for PostgreSQL and Redis and `.env.deploy` for backend runtime settings. Keep both out of version control; keep `DB_USERNAME`, `DB_PASSWORD`, and `REDIS_PASSWORD` consistent between them. Copy `.env.deploy` to the VM over SSH. PostgreSQL and Redis should not be exposed publicly.
+
+After the data services are running, the HTTPS setup script uses the existing `.env.deploy`, binds the backend to `127.0.0.1:8080`, and configures Nginx TLS for `https://krikbuzz-backend.200630.xyz`. Copy and run it from the VM directory containing `.env.deploy`:
+
+```bash
+scp scripts/setup-https.sh azureuser@172.198.141.191:/tmp/setup-https.sh
+ssh azureuser@172.198.141.191 'cd ~/krikbuzz-live-deploy && sudo bash /tmp/setup-https.sh'
+```
+
+Allow inbound TCP ports 80 and 443 in the Azure network security group. If Cloudflare proxying is enabled, use Full (strict) after the Let's Encrypt certificate is issued.
+
 ## Start the data services and backend separately
 
-From the repository root, create the shared network once:
+For manual deployment from the repository root, create the shared network once:
 
 ```powershell
 podman network create krikbuzz-network
@@ -45,15 +58,15 @@ podman compose --env-file .env -f infra\docker-compose.data.yaml up -d
 Wait until both data services report `healthy` in the data stack's `ps` output, then build and start the backend:
 
 ```powershell
-podman compose --env-file .env -f infra\docker-compose.yaml up --build -d
+podman compose --env-file .env.deploy -f infra\docker-compose.yaml up --build -d
 ```
 
 Check each stack and follow backend logs with:
 
 ```powershell
 podman compose --env-file .env -f infra\docker-compose.data.yaml ps
-podman compose --env-file .env -f infra\docker-compose.yaml ps
-podman compose --env-file .env -f infra\docker-compose.yaml logs -f backend
+podman compose --env-file .env.deploy -f infra\docker-compose.yaml ps
+podman compose --env-file .env.deploy -f infra\docker-compose.yaml logs -f backend
 ```
 
 For Docker, replace `podman` with `docker` in the network and Compose commands. The backend listens on port `8080` inside its container and is mapped to `127.0.0.1:${BACKEND_PORT}` on the host. Configure a TLS reverse proxy to forward HTTP and WebSocket traffic to that port. Database migrations run through Flyway on application startup; persistent data is stored in named Compose volumes.
@@ -61,7 +74,7 @@ For Docker, replace `podman` with `docker` in the network and Compose commands. 
 Stop the backend and data services separately, without removing persistent volumes:
 
 ```powershell
-podman compose --env-file .env -f infra\docker-compose.yaml down
+podman compose --env-file .env.deploy -f infra\docker-compose.yaml down
 podman compose --env-file .env -f infra\docker-compose.data.yaml down
 ```
 
@@ -74,4 +87,4 @@ Create a public Docker Hub repository named `krikbuzz-live-backend`. In the GitH
 
 The workflow at `.github/workflows/publish-backend-image.yml` runs on every push to the `dev` branch. It builds only `backend/krikbuzz-live` and publishes `latest`, `dev`, and commit-specific `sha-<commit>` tags. The Dockerfile skips Maven tests; run the backend test suite separately before publishing when required.
 
-Configure the deployed frontend's `VITE_API_URL` to use the public HTTPS API origin.
+Production frontend builds default to `https://krikbuzz-backend.200630.xyz/api` and `wss://krikbuzz-backend.200630.xyz/ws`; override `VITE_API_URL` or `VITE_WS_URL` in the frontend build environment if the API domain changes.

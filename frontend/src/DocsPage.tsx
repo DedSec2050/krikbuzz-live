@@ -428,6 +428,19 @@ function DocsPage() {
   const [search, setSearch] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
   const normalizedSearch = search.trim().toLowerCase()
+
+  useEffect(() => {
+    if (user) return
+
+    void useAuthStore.getState().refresh().catch((error: unknown) => {
+      useAuthStore.setState({
+        authError: error instanceof Error
+          ? error.message
+          : 'Your session could not be restored.',
+      })
+    })
+  }, [user])
+
   const filteredGroups = useMemo(() => endpointGroups.map((group) => {
     const groupMatches = `${group.title} ${group.description}`.toLowerCase().includes(normalizedSearch)
     const endpoints = normalizedSearch && !groupMatches

@@ -42,24 +42,27 @@ Live cricket scores, ball-by-ball updates, match chat, fan predictions, and matc
 - Node.js and npm for the frontend.
 - Podman Compose or Docker Compose for the backend, PostgreSQL, and Redis containers.
 
+To deploy the backend and data services to a Debian/Ubuntu VM, configure the root `.env` for PostgreSQL and Redis and `.env.deploy` for backend runtime settings. Start the data services and backend with the Podman Compose commands in [infra/README.md](infra/README.md), then copy and run [`scripts/setup-https.sh`](scripts/setup-https.sh) on the VM to configure HTTPS.
+
 ### Configure the backend containers
 
 From the repository root, copy the tracked template to the ignored local environment file:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path .env.deploy)) { Copy-Item .env.example .env.deploy }
 ```
 
-If `.env` already exists, preserve its credentials and merge any missing variable names from `.env.example`. Edit `.env` and set unique values for `DB_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, and `ADMIN_PASSWORD`. The admin password must be at least 12 characters. Generate a JWT secret, for example, with `openssl rand -base64 32`.
+If `.env` already exists, preserve its credentials and merge any missing variable names from `.env.example`. Use `.env` for PostgreSQL and Redis settings, and `.env.deploy` for backend runtime settings. Keep `DB_USERNAME`, `DB_PASSWORD`, and `REDIS_PASSWORD` consistent across both files. Set `JWT_SECRET` and `ADMIN_PASSWORD` in `.env.deploy`; the admin password must be at least 12 characters. Generate a JWT secret, for example, with `openssl rand -base64 32`.
 
-The root `.env.example` is for the Compose deployment and selects the `prod` profile. The template intentionally does not contain passwords or provider keys. For local HTTP development, set `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, and `WEBSOCKET_ALLOWED_ORIGINS` to `http://localhost:3000`, and set `AUTH_REFRESH_COOKIE_SECURE=false` in the local `.env` so the refresh cookie works over HTTP. Do not use those local-only settings in production.
+The root `.env.example` is the template for both Compose environment files and selects the `prod` profile. It intentionally does not contain passwords or provider keys. For local HTTP development, set `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, and `WEBSOCKET_ALLOWED_ORIGINS` to `http://localhost:3000`, and set `AUTH_REFRESH_COOKIE_SECURE=false` in `.env.deploy` so the refresh cookie works over HTTP. Do not use those local-only settings in production.
 
 Start the data services and backend as separate stacks:
 
 ```powershell
 podman network create krikbuzz-network
 podman compose --env-file .env -f infra\docker-compose.data.yaml up -d
-podman compose --env-file .env -f infra\docker-compose.yaml up --build -d
+podman compose --env-file .env.deploy -f infra\docker-compose.yaml up --build -d
 ```
 
 If `krikbuzz-network` already exists, skip its creation. Replace `podman` with `docker` to use Docker Compose. Check the backend at <http://localhost:8080/api/health>. For logs, updates, and safe shutdown commands, see [infra/README.md](infra/README.md). Do not use `down -v` unless you intend to delete persistent data.
@@ -99,7 +102,7 @@ Some backend integration tests use Testcontainers and may require a working Dock
 The repository does not ship a shared demo password or a pre-seeded fan account.
 
 - **Fan:** create a local account at <http://localhost:3000/#/register>, then sign in at `/#/login`. Signup passwords must be 8–72 characters and no more than 72 UTF-8 bytes.
-- **Admin:** the Compose template uses `admin@example.com` as the example `ADMIN_EMAIL`. Set a private local `ADMIN_PASSWORD` in `.env` (at least 12 characters), start the backend, and sign in with those configured values.
+- **Admin (local test phase):** sign in with `admin@krikbuzz.local`. Use the `ADMIN_PASSWORD` value from your ignored root `.env`; keep the password out of tracked files and rotate it before production.
 
 The backend creates the configured admin only when that email is not already in the database. Changing `ADMIN_PASSWORD` later does not reset an existing account's password. Keep `.env` local and never publish real test credentials in this README or commit them.
 
