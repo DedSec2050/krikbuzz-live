@@ -2,11 +2,13 @@ package com.krikbuzz.krikbuzz_live.ai.commentary.repository;
 
 import com.krikbuzz.krikbuzz_live.ai.commentary.entity.AiCommentary;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -49,4 +51,34 @@ public interface AiCommentaryRepository
             @Param("provider") String provider,
             @Param("deployment") String deployment
     );
+
+
+
+    @Query("""
+        SELECT c
+        FROM AiCommentary c
+        JOIN FETCH c.match
+        JOIN FETCH c.ball
+        WHERE c.id = :commentaryId
+        """)
+    Optional<AiCommentary> findWithRelationsById(
+            @Param("commentaryId") UUID commentaryId
+    );
+
+
+    @Query("""
+        SELECT c
+        FROM AiCommentary c
+        JOIN FETCH c.match
+        JOIN FETCH c.ball
+        WHERE c.match.id = :matchId
+        AND c.ball.sequenceNumber > :since
+        ORDER BY c.ball.sequenceNumber ASC
+        """)
+    List<AiCommentary> findAfterSequence(
+            @Param("matchId") UUID matchId,
+            @Param("since") long since,
+            Pageable pageable
+    );
+
 }

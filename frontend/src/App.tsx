@@ -23,17 +23,20 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from './authStore'
 import { useMatchStore, type MatchSummary } from './matchStore'
+import DocsPage from './DocsPage'
 import './App.css'
 
 const currentYear = new Date().getFullYear()
 
-type Page = 'home' | 'login' | 'register' | 'match-centre'
+type Page = 'home' | 'login' | 'register' | 'match-centre' | 'docs'
 
 function getPage(): Page {
-  const route = window.location.hash.replace('#', '').split('?')[0]
+  const hashRoute = window.location.hash.replace('#', '').split('?')[0]
+  const route = hashRoute || window.location.pathname
   if (route === '/login') return 'login'
   if (route === '/register') return 'register'
   if (route === '/match-centre') return 'match-centre'
+  if (route === '/docs') return 'docs'
   return 'home'
 }
 
@@ -86,6 +89,7 @@ function Header() {
               <a className="nav-link" href="#stories">Stories</a>
             </>
           )}
+          <a className="nav-link" href="/docs">API docs</a>
         </nav>
         <div className="header-actions">
           <button className="icon-button notification-button" aria-label="Notifications"><Bell size={18} /><i /></button>
@@ -275,7 +279,7 @@ function HomePage() {
           <span className="strip-decoration">KRIKBUZZ · EST. 2008</span>
         </section>
       </main>
-      <footer className="site-footer"><div className="footer-inner"><Brand light /><span>For the love of the game. © {currentYear} Krikbuzz</span><div><a href="#fixtures">Scores</a><a href="#stories">Stories</a><a href="#/login">Log in</a></div></div></footer>
+      <footer className="site-footer"><div className="footer-inner"><Brand light /><span>For the love of the game. © {currentYear} Krikbuzz</span><div><a href="#fixtures">Scores</a><a href="#stories">Stories</a><a href="/docs">API docs</a><a href="#/login">Log in</a></div></div></footer>
     </div>
   )
 }
@@ -608,7 +612,7 @@ function MatchCentrePage() {
       <main className="match-centre-main">
         <LiveMatchCentre />
       </main>
-      <footer className="site-footer"><div className="footer-inner"><Brand light /><span>For the love of the game. © {currentYear} Krikbuzz</span><div>      <a href="#/">The game is on</a><button className="text-button footer-signout" onClick={() => { void useAuthStore.getState().logout() }}>Sign out</button></div></div></footer>
+      <footer className="site-footer"><div className="footer-inner"><Brand light /><span>For the love of the game. © {currentYear} Krikbuzz</span><div><a href="/docs">API docs</a><a href="#/">The game is on</a><button className="text-button footer-signout" onClick={() => { void useAuthStore.getState().logout() }}>Sign out</button></div></div></footer>
     </div>
   )
 }
@@ -616,6 +620,7 @@ function MatchCentrePage() {
 function App() {
   const page = usePage()
   if (page === 'match-centre') return <MatchCentrePage />
+  if (page === 'docs') return <DocsPage />
   return page === 'login' || page === 'register' ? <AuthPage key={page} mode={page} /> : <HomePage />
 }
 

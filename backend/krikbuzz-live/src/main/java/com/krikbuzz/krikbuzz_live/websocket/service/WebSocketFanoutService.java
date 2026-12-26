@@ -1,12 +1,10 @@
+
 package com.krikbuzz.krikbuzz_live.websocket.service;
 
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
-import com.krikbuzz.krikbuzz_live.websocket.event.BallRecordedEvent;
 import com.krikbuzz.krikbuzz_live.websocket.registry.WebSocketSessionRegistry;
 
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,12 +29,8 @@ public class WebSocketFanoutService {
         this.replayService = replayService;
     }
 
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void onBallRecorded(BallRecordedEvent event) {
+    public void onRedisBall(BallResponse ball) {
 
-        BallResponse ball = event.ball();
         UUID matchId = ball.matchId();
 
         Object lock = matchLocks.computeIfAbsent(
@@ -55,9 +49,7 @@ public class WebSocketFanoutService {
                 return;
             }
 
-            // Recover all committed deliveries after the last published
-            // sequence, including any event missed during an application
-            // interruption.
+            // Recover committed balls in sequence order.
             var committedBalls = replayService.getBallsAfter(
                     matchId,
                     lastPublished

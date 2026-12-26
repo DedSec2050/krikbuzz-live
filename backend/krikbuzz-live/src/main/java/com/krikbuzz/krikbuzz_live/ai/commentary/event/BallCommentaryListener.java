@@ -16,7 +16,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 @ConditionalOnProperty(
-        prefix = "app.ai.commentary",
+        prefix = "app.ai.commentary.legacy-async", // Replacing the older inmemory async processing with outbox pattern.
         name = "enabled",
         havingValue = "true"
 )

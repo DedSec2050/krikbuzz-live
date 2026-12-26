@@ -4,6 +4,7 @@ import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
 import com.krikbuzz.krikbuzz_live.match.entity.Ball;
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
+import com.krikbuzz.krikbuzz_live.match.outbox.service.EventOutboxService;
 import com.krikbuzz.krikbuzz_live.match.repository.BallRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
 import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
@@ -23,6 +24,7 @@ public class MatchEngineService {
     private final InningsRepository inningsRepository;
     private final BallRepository ballRepository;
     private final ScoreCalculator scoreCalculator;
+    private final EventOutboxService eventOutboxService;
 	private final ApplicationEventPublisher eventPublisher;
 	private final PredictionScoringService predictionScoringService;
 
@@ -32,7 +34,8 @@ public class MatchEngineService {
             BallRepository ballRepository,
             ScoreCalculator scoreCalculator,
 			ApplicationEventPublisher eventPublisher,
-			PredictionScoringService predictionScoringService
+			PredictionScoringService predictionScoringService,
+			EventOutboxService eventOutboxService
     ) {
         this.matchRepository = matchRepository;
         this.inningsRepository = inningsRepository;
@@ -40,6 +43,7 @@ public class MatchEngineService {
         this.scoreCalculator = scoreCalculator;
 		this.eventPublisher = eventPublisher;
 		this.predictionScoringService = predictionScoringService;
+		this.eventOutboxService = eventOutboxService;
     }
 
     @Transactional
@@ -90,24 +94,32 @@ public class MatchEngineService {
                 command.wicketType()
         );
 
-        ballRepository.save(ball);
+        Ball savedBall = ballRepository.save(ball);
 
-        innings.recordDelivery(ball);
-		if (ball.isLegalDelivery()
+		innings.recordDelivery(savedBall);
+
+		if (savedBall.isLegalDelivery()
 				&& innings.getLegalBalls() % 6 == 0) {
 
 			predictionScoringService.scoreCompletedOver(
-					ball.getMatch().getId(),
+					savedBall.getMatch().getId(),
 					innings.getId(),
-					ball.getOverNumber()
+					savedBall.getOverNumber()
 			);
 		}
-		
+
+		// Durable event: same PostgreSQL transaction.
+		eventOutboxService.createBallRecordedEvent(savedBall);
+
+		// Durable event: same PostgreSQL transaction.
+		eventOutboxService.createCommentaryRequestedEvent(savedBall);
+
+		// Keep the existing event flow for now.
 		eventPublisher.publishEvent(
-				new BallRecordedEvent(BallResponse.from(ball))
+				new BallRecordedEvent(BallResponse.from(savedBall))
 		);
 
-        return ball;
+		return savedBall;
     }
 
     @Transactional(readOnly = true)

@@ -1,0 +1,879 @@
+openapi: 3.1.0
+info:
+  title: Krikbuzz Live API
+  version: 1.0.0
+  summary: HTTP API for live cricket scores, match discussion, and predictions.
+  description: |
+    The Krikbuzz Live API provides match scorecards and ball-by-ball updates,
+    authentication, match predictions, leaderboards, chat, and an AI match
+    assistant.
+
+    Protected HTTP operations use an access token returned by signup, login,
+    or refresh. Send it as `Authorization: Bearer <token>`. Signup, login,
+    refresh, logout, and health checks are publicly reachable. Refresh tokens
+    are issued in the HTTP-only `krikbuzz_refresh` cookie; browsers should
+    retain and send this cookie to the `/api/auth` endpoints.
+
+    **Live WebSocket feed:** connect to `/ws` using `wss` in production (or
+    `ws` locally) with `matchId=<UUID>` and optional `since=<ball sequence>`
+    and `commentarySince=<ball sequence>` query parameters. Both cursors
+    default to `0` and replay events after that sequence. Authenticate the
+    handshake with a bearer `Authorization` header, or for browser clients
+    include `bearer.<access-token>` as a WebSocket subprotocol. The server
+    supports the `krikbuzz` subprotocol. Text messages are JSON: ball events
+    use the `BallResponse` shape, commentary events use
+    `{"type":"commentary","commentary":{...}}`, and chat events use
+    `{"type":"chat","message":{...}}`. WebSocket messages are described here
+    because OpenAPI paths describe HTTP operations rather than WebSocket
+    message streams.
+servers:
+  - url: http://localhost:8080
+    description: Local backend
+tags:
+  - name: Health
+    description: Liveness checks.
+  - name: Authentication
+    description: Account creation and access/refresh token lifecycle.
+  - name: Matches
+    description: Match scorecards, ball-by-ball results, and AI commentary.
+  - name: Predictions
+    description: Fan over-run predictions and match leaderboards.
+  - name: Chat
+    description: Match-room chat history and message submission.
+  - name: Match assistant
+    description: Questions answered using the selected match context.
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check API health
+      description: Returns a simple liveness response. This endpoint does not require authentication.
+      security: []
+      responses:
+        "200":
+          description: The API is responding.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example:
+                status: ok
+
+  /api/auth/signup:
+    post:
+      tags: [Authentication]
+      operationId: signup
+      summary: Create a fan account
+      description: |
+        Registers a new fan account and creates an authenticated session.
+        Email addresses are normalized before they are stored. On success, the
+        access token is returned in the response body and the refresh token is
+        set in an HTTP-only cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+            example:
+              email: fan@example.com
+              password: secure-pass-123
+              name: Alex Fan
+      responses:
+        "201":
+          description: Account created and session issued.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: The request body is invalid or the password exceeds the supported UTF-8 byte limit.
+        "409":
+          description: An account already exists for this email address.
+
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Sign in
+      description: Verifies the supplied credentials and issues a new access token and refresh cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: fan@example.com
+              password: secure-pass-123
+      responses:
+        "200":
+          description: Credentials accepted and session issued.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: The request body is invalid.
+        "401":
+          description: The email address or password is incorrect.
+
+  /api/auth/refresh:
+    post:
+      tags: [Authentication]
+      operationId: refreshSession
+      summary: Refresh an access token
+      description: |
+        Exchanges the refresh cookie for a new access token and rotated refresh
+        cookie. The previous refresh token is revoked.
+      security: []
+      parameters:
+        - name: krikbuzz_refresh
+          in: cookie
+          required: true
+          description: Refresh token cookie set by signup, login, or a previous refresh.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session refreshed successfully.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: The refresh cookie is missing, invalid, expired, or revoked.
+
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Sign out
+      description: Revokes the refresh token when present and clears the refresh cookie. Safe to call without a cookie.
+      security: []
+      parameters:
+        - name: krikbuzz_refresh
+          in: cookie
+          required: false
+          description: Refresh token to revoke, if the client has one.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Signed out; the refresh cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearedRefreshCookie"
+
+  /api/matches:
+    get:
+      tags: [Matches]
+      operationId: listMatches
+      summary: List matches
+      description: Returns matches ordered from newest to oldest, including current innings score summaries.
+      responses:
+        "200":
+          description: Match list; an empty array is returned when there are no matches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Match"
+        "401":
+          description: A valid access token is required.
+
+  /api/matches/{id}/balls:
+    get:
+      tags: [Matches]
+      operationId: listMatchBalls
+      summary: Get ball events after a sequence
+      description: Returns recorded deliveries in ascending sequence order, excluding the supplied cursor.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: since
+          in: query
+          required: false
+          description: Return balls whose sequence is greater than this value.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Ball events after the cursor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BallsResponse"
+        "400":
+          description: The sequence cursor cannot be negative.
+        "401":
+          description: A valid access token is required.
+        "404":
+          description: No match exists for the supplied identifier.
+
+  /api/matches/{id}/commentary:
+    get:
+      tags: [Matches]
+      operationId: listMatchCommentary
+      summary: Get AI commentary after a sequence
+      description: |
+        Returns commentary in ascending ball-sequence order. Use `nextSince`
+        as the next request's cursor when `hasMore` is true. The cursor is
+        exclusive, so entries at the cursor are not repeated.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: since
+          in: query
+          required: false
+          description: Return commentary whose ball sequence is greater than this value.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of entries in the page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Commentary page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryPage"
+        "400":
+          description: The cursor is negative or the page limit is outside 1–100.
+        "401":
+          description: A valid access token is required.
+        "404":
+          description: No match exists for the supplied identifier.
+
+  /api/matches/{matchId}/predictions:
+    post:
+      tags: [Predictions]
+      operationId: submitPrediction
+      summary: Submit an over-runs prediction
+      description: |
+        Submits one prediction for the next eligible over in an innings. Only a
+        fan can submit predictions. Predictions close when the match or innings
+        is complete, and an over becomes locked as soon as any delivery in it
+        has been recorded.
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionRequest"
+            example:
+              innings: 1
+              over: 1
+              bucket: "6-10"
+      responses:
+        "201":
+          description: Prediction accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prediction"
+        "400":
+          description: Invalid request fields or unsupported bucket.
+        "401":
+          description: A valid access token is required.
+        "403":
+          description: The authenticated account does not have the fan role.
+        "404":
+          description: The match, innings, or user was not found.
+        "409":
+          description: Predictions are closed, the over has started, the requested over is not next, or a prediction already exists for this over.
+
+  /api/matches/{matchId}/leaderboard:
+    get:
+      tags: [Predictions]
+      operationId: getMatchLeaderboard
+      summary: Get a match leaderboard
+      description: Returns the ranked fan leaderboard for scored predictions in the selected match.
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      responses:
+        "200":
+          description: Leaderboard for the match.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Leaderboard"
+        "401":
+          description: A valid access token is required.
+        "403":
+          description: The account must have the fan or admin role.
+        "404":
+          description: No match exists for the supplied identifier.
+
+  /api/matches/{matchId}/chat:
+    get:
+      tags: [Chat]
+      operationId: getMatchChatHistory
+      summary: Get chat history
+      description: Returns up to the 100 earliest messages in the match history, ordered by creation time.
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      responses:
+        "200":
+          description: Chat history for the match.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatHistory"
+        "401":
+          description: A valid access token is required.
+        "403":
+          description: The account must have the fan or admin role.
+        "404":
+          description: No match exists for the supplied identifier.
+    post:
+      tags: [Chat]
+      operationId: sendMatchChatMessage
+      summary: Send a chat message
+      description: |
+        Sends a message to the selected match room. Fan role is required.
+        Messages are trimmed, moderated, and rate-limited per user and match.
+        The rate limiter permits a burst of five messages and replenishes one
+        token every two seconds.
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+            example:
+              text: Great shot!
+      responses:
+        "201":
+          description: Message accepted and saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        "400":
+          description: The message is blank or exceeds 2,000 characters.
+        "401":
+          description: A valid access token is required.
+        "403":
+          description: The authenticated account does not have the fan role.
+        "404":
+          description: The match or user was not found.
+        "422":
+          description: The message was rejected by content moderation.
+        "429":
+          description: The per-user, per-match chat rate limit was exceeded.
+        "503":
+          description: The chat rate limiter is temporarily unavailable.
+
+  /api/matches/{matchId}/ask:
+    post:
+      tags: [Match assistant]
+      operationId: askAboutMatch
+      summary: Ask a question about a match
+      description: |
+        Answers a question using the selected match's available context. Fan or
+        admin role is required. If the AI provider is unavailable or an answer
+        cannot be verified against match data, the API returns a user-facing
+        fallback answer with HTTP 200.
+      parameters:
+        - $ref: "#/components/parameters/MatchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskMatchRequest"
+            example:
+              question: How many runs has the home team scored?
+      responses:
+        "200":
+          description: Answer or a user-facing fallback when a verified answer cannot be produced.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AskMatchResponse"
+        "400":
+          description: The question is blank or exceeds 500 characters.
+        "401":
+          description: A valid access token is required.
+        "403":
+          description: The account must have the fan or admin role.
+        "404":
+          description: No match exists for the supplied identifier.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token returned by signup, login, or refresh.
+  parameters:
+    MatchId:
+      name: matchId
+      in: path
+      required: true
+      description: UUID of the match.
+      schema:
+        type: string
+        format: uuid
+    Id:
+      name: id
+      in: path
+      required: true
+      description: UUID of the match.
+      schema:
+        type: string
+        format: uuid
+  headers:
+    RefreshCookie:
+      description: |
+        HTTP-only refresh cookie named `krikbuzz_refresh`, scoped to
+        `/api/auth`, with `SameSite=Lax`. The secure flag and lifetime are
+        configurable by the backend.
+      schema:
+        type: string
+    ClearedRefreshCookie:
+      description: Clears the `krikbuzz_refresh` cookie.
+      schema:
+        type: string
+  schemas:
+    SignupRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          description: Email address used to sign in.
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: At least 8 characters and no more than 72 UTF-8 bytes.
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Display name.
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: Short-lived JWT access token. Send as a bearer token on protected HTTP requests.
+        user:
+          $ref: "#/components/schemas/User"
+    User:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [FAN, ADMIN]
+    Match:
+      type: object
+      required:
+        - id
+        - homeTeam
+        - awayTeam
+        - venue
+        - status
+        - currentInnings
+        - lastBallSeq
+        - innings
+        - createdAt
+        - startedAt
+        - completedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        venue:
+          type: string
+        status:
+          type: string
+          enum: [SCHEDULED, LIVE, COMPLETED, ABANDONED]
+        currentInnings:
+          type: integer
+          format: int32
+        lastBallSeq:
+          type: integer
+          format: int64
+          description: Sequence of the latest recorded ball, or zero when no ball has been recorded.
+        innings:
+          type: array
+          items:
+            $ref: "#/components/schemas/InningsScore"
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: ["string", "null"]
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+    InningsScore:
+      type: object
+      required:
+        - id
+        - inningsNumber
+        - battingTeam
+        - bowlingTeam
+        - status
+        - totalRuns
+        - wickets
+        - legalBalls
+        - overs
+        - runRate
+      properties:
+        id:
+          type: string
+          format: uuid
+        inningsNumber:
+          type: integer
+          format: int32
+        battingTeam:
+          type: string
+        bowlingTeam:
+          type: string
+        status:
+          type: string
+          enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]
+        totalRuns:
+          type: integer
+          format: int32
+        wickets:
+          type: integer
+          format: int32
+        legalBalls:
+          type: integer
+          format: int32
+        overs:
+          type: string
+          description: Overs in cricket notation, for example `3.4`.
+        runRate:
+          type: number
+          format: double
+    BallsResponse:
+      type: object
+      required: [balls]
+      properties:
+        balls:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ball"
+    Ball:
+      type: object
+      required:
+        - type
+        - id
+        - matchId
+        - seq
+        - inningsId
+        - over
+        - striker
+        - nonStriker
+        - bowler
+        - runsOffBat
+        - extras
+        - totalRuns
+        - deliveryType
+        - legalDelivery
+        - wicketType
+        - createdAt
+      properties:
+        type:
+          type: string
+          const: ball
+        id:
+          type: string
+          format: uuid
+        matchId:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int64
+        inningsId:
+          type: string
+          format: uuid
+        over:
+          type: integer
+          format: int32
+          description: Zero-based over number.
+        striker:
+          type: string
+        nonStriker:
+          type: string
+        bowler:
+          type: string
+        runsOffBat:
+          type: integer
+          format: int32
+        extras:
+          type: integer
+          format: int32
+        totalRuns:
+          type: integer
+          format: int32
+        deliveryType:
+          type: string
+          enum: [NORMAL, WIDE, NO_BALL, BYE, LEG_BYE]
+        legalDelivery:
+          type: boolean
+        wicketType:
+          type: ["string", "null"]
+          enum:
+            - BOWLED
+            - CAUGHT
+            - LBW
+            - RUN_OUT
+            - STUMPED
+            - HIT_WICKET
+            - OBSTRUCTING_THE_FIELD
+            - RETIRED_OUT
+            - TIMED_OUT
+            - null
+        createdAt:
+          type: string
+          format: date-time
+    CommentaryPage:
+      type: object
+      required: [commentaries, nextSince, hasMore]
+      properties:
+        commentaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Commentary"
+        nextSince:
+          type: integer
+          format: int64
+          description: Sequence cursor for the last returned commentary, or the input cursor when the page is empty.
+        hasMore:
+          type: boolean
+    Commentary:
+      type: object
+      required: [id, matchId, ballId, sequence, over, text, provider, deployment, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        matchId:
+          type: string
+          format: uuid
+        ballId:
+          type: string
+          format: uuid
+        sequence:
+          type: integer
+          format: int64
+          description: Sequence number of the ball associated with this commentary.
+        over:
+          type: integer
+          format: int32
+          description: Zero-based over number.
+        text:
+          type: string
+        provider:
+          type: string
+        deployment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PredictionRequest:
+      type: object
+      required: [innings, over, bucket]
+      properties:
+        innings:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2
+        over:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The next eligible over number.
+        bucket:
+          type: string
+          enum: ["0-5", "6-10", "11+"]
+          description: Predicted runs scored in the over.
+    Prediction:
+      type: object
+      required: [id, matchId, inningsId, innings, over, bucket, status, points, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        matchId:
+          type: string
+          format: uuid
+        inningsId:
+          type: string
+          format: uuid
+        innings:
+          type: integer
+          format: int32
+        over:
+          type: integer
+          format: int32
+        bucket:
+          type: string
+          enum: ["0-5", "6-10", "11+"]
+        status:
+          type: string
+          enum: [PENDING, SCORED]
+        points:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+    Leaderboard:
+      type: object
+      required: [matchId, leaderboard]
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        leaderboard:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+    LeaderboardEntry:
+      type: object
+      required: [rank, userId, name, totalPoints, predictionsScored]
+      properties:
+        rank:
+          type: integer
+          format: int32
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        totalPoints:
+          type: integer
+          format: int64
+        predictionsScored:
+          type: integer
+          format: int64
+    ChatRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ChatMessage:
+      type: object
+      required: [id, matchId, userId, userName, text, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        matchId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ChatHistory:
+      type: object
+      required: [matchId, messages]
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        messages:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+    AskMatchRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+    AskMatchResponse:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: string
+          description: Match-grounded answer or a fallback message if a verified answer is unavailable.
+
+security:
+  - BearerAuth: []
