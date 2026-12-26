@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowRight,
+  Bell,
   BookOpen,
   Check,
   ChevronRight,
@@ -24,7 +25,7 @@ import './DocsPage.css'
 
 type Endpoint = {
   id: string
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
   path: string
   title: string
   description: string
@@ -161,6 +162,62 @@ const endpointGroups: EndpointGroup[] = [
     ],
   },
   {
+    id: 'notifications',
+    title: 'Push notifications',
+    description: 'Register browser subscriptions and manage per-match wicket alerts. Use HTTPS (or localhost), grant notification permission, and configure app.web-push.enabled=true, the VAPID key pair, subject, and frontend URL on the backend.',
+    endpoints: [
+      {
+        id: 'vapid-public-key',
+        method: 'GET',
+        path: '/api/notifications/vapid-public-key',
+        title: 'Get the Web Push public key',
+        description: 'Returns the application server key used by the browser Push API. The backend must have Web Push configured before this route can return a key.',
+        access: 'Signed-in users',
+        success: '200 OK',
+        returns: '`{ "publicKey": "<base64url-encoded VAPID key>" }`.',
+        errors: ['401 — A valid access token is required.', '503 — Web Push is not configured on the backend.'],
+      },
+      {
+        id: 'register-push-subscription',
+        method: 'POST',
+        path: '/api/notifications/push-subscriptions',
+        title: 'Register this browser',
+        description: 'Associates a browser Push API subscription with the signed-in user so the server can send wicket alerts to this device.',
+        access: 'Signed-in users',
+        success: '201 Created',
+        returns: 'No response body. The endpoint and encryption keys are stored for the authenticated user.',
+        requestExample: '{\n  "endpoint": "https://push-service.example/subscription/…",\n  "keys": {\n    "p256dh": "<subscription public key>",\n    "auth": "<auth secret>"\n  }\n}',
+        requestNote: 'Use the `endpoint`, `p256dh`, and `auth` values from `PushSubscription.toJSON()`. The endpoint must use HTTPS.',
+        errors: ['400 — Endpoint or subscription keys are invalid.', '401 — A valid access token is required.', '409 — This endpoint is already registered to another user.'],
+      },
+      {
+        id: 'delete-push-subscription',
+        method: 'DELETE',
+        path: '/api/notifications/push-subscriptions',
+        title: 'Remove this browser',
+        description: 'Removes the matching subscription belonging to the authenticated user. Clients should also call `unsubscribe()` on the browser subscription.',
+        access: 'Signed-in users',
+        success: '204 No Content',
+        returns: 'No response body.',
+        requestNote: 'Required query parameter: `endpoint` (the subscription endpoint; URL-encode it).',
+        errors: ['400 — The endpoint query parameter is missing.', '401 — A valid access token is required.'],
+      },
+      {
+        id: 'update-match-notification-preference',
+        method: 'PUT',
+        path: '/api/matches/{matchId}/notifications',
+        title: 'Set match wicket alerts',
+        description: 'Creates or updates the signed-in user’s wicket-alert preference for one match. No read endpoint is currently available; clients should retain the last selected value.',
+        access: 'Signed-in users',
+        success: '200 OK',
+        returns: '`{ "matchId": "<uuid>", "wicketsEnabled": true }`.',
+        requestExample: '{\n  "wicketsEnabled": true\n}',
+        requestNote: '`wicketsEnabled` is required. Set it to `false` to stop creating wicket deliveries for this match.',
+        errors: ['400 — `wicketsEnabled` is missing or invalid.', '401 — A valid access token is required.', '404 — Match was not found.'],
+      },
+    ],
+  },
+  {
     id: 'predictions',
     title: 'Predictions & leaderboard',
     description: 'Let fans predict an over’s runs and see scored standings.',
@@ -271,6 +328,13 @@ const features: {
     groupId: 'chat',
     icon: Waypoints,
     tone: 'blue',
+  },
+  {
+    title: 'Wicket push alerts',
+    description: 'Subscribe a browser and choose which matches send wicket notifications.',
+    groupId: 'notifications',
+    icon: Bell,
+    tone: 'violet',
   },
   {
     title: 'AI match assistant',

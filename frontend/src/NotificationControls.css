@@ -1,0 +1,26 @@
+.notification-control { position: relative; }
+.notification-button { border: 1px solid #e8ebe4; }
+.notification-button i { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border: 1px solid #fbfcf9; border-radius: 50%; background: #81a83c; }
+.notification-popover { position: absolute; z-index: 20; top: calc(100% + 12px); right: 0; box-sizing: border-box; width: min(330px, calc(100vw - 32px)); padding: 14px; border: 1px solid #e4e9e1; border-radius: 9px; background: #fff; box-shadow: 0 16px 38px #1a33251c; }
+.notification-popover-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 11px; border-bottom: 1px solid #edf0ea; }
+.notification-popover-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 7px; color: #607e42; background: #eef3e5; }
+.notification-popover-heading > div { display: flex; flex-direction: column; gap: 3px; }
+.notification-popover-heading strong { color: #334538; font-size: 12px; }
+.notification-popover-heading small { color: #839083; font-size: 10px; }
+.notification-popover-body { display: grid; gap: 10px; padding: 12px 0 8px; }
+.notification-popover-body p, .notification-message { margin: 0; color: #6f7d70; font-size: 11px; line-height: 1.6; }
+.notification-popover-body .notification-permission-help { color: #765523; }
+.notification-action { display: inline-flex; min-height: 35px; align-items: center; justify-content: center; padding: 0 11px; border: 0; border-radius: 5px; color: #f7faf4; background: #254532; font-size: 11px; font-weight: 700; cursor: pointer; }
+.notification-action:disabled { opacity: .55; cursor: wait; }
+.notification-hint { color: #889387 !important; font-size: 10px !important; }
+.notification-message { margin: 0 0 8px; color: #627744; }
+.notification-docs-link { display: inline-flex; padding-top: 9px; border-top: 1px solid #edf0ea; color: #648142; font-size: 10px; font-weight: 700; }
+.match-wicket-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #eef0eb; color: #768274; font-size: 9px; }
+.match-wicket-alert > span:first-child { margin-right: auto; }
+.match-wicket-alert button { min-height: 25px; padding: 0 7px; border: 1px solid #dfe7d7; border-radius: 4px; color: #58723f; background: #f8faf5; font-size: 9px; font-weight: 700; cursor: pointer; }
+.match-wicket-alert button:disabled { opacity: .55; cursor: wait; }
+.match-wicket-alert .match-alert-error { flex-basis: 100%; color: #a84938; line-height: 1.45; }
+
+@media (max-width: 640px) {
+  .notification-popover { position: fixed; top: 73px; right: 12px; left: 12px; width: auto; max-height: calc(100vh - 85px); overflow-y: auto; overscroll-behavior: contain; }
+}

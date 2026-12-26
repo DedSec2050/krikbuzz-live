@@ -21,6 +21,7 @@ async function request<T>(
   path: string,
   init: RequestInit,
   retryUnauthorized: boolean,
+  allowEmptyResponse = false,
 ): Promise<T> {
   const headers = new Headers(init.headers)
   const token = useAuthStore.getState().accessToken
@@ -51,6 +52,12 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T
+  if (
+    allowEmptyResponse
+    && !response.headers.get('Content-Type')?.toLowerCase().includes('application/json')
+  ) {
+    return undefined as T
+  }
   return response.json() as Promise<T>
 }
 
@@ -63,4 +70,22 @@ export function apiPost<T>(path: string, body: unknown) {
     method: 'POST',
     body: JSON.stringify(body),
   }, true)
+}
+
+export function apiPostEmpty(path: string, body: unknown) {
+  return request<void>(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }, true, true)
+}
+
+export function apiPut<T>(path: string, body: unknown) {
+  return request<T>(path, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  }, true)
+}
+
+export function apiDelete(path: string) {
+  return request<void>(path, { method: 'DELETE' }, true)
 }
