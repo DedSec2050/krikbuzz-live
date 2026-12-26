@@ -1,0 +1,48 @@
+services:
+  backend:
+    build:
+      context: ../backend/krikbuzz-live
+      dockerfile: Dockerfile
+    image: krikbuzz-live-backend:latest
+    restart: unless-stopped
+    init: true
+    env_file:
+      - ../.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: "${DB_URL:?Set DB_URL in .env}"
+      DB_USERNAME: "${DB_USERNAME:?Set DB_USERNAME in .env}"
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env}"
+      REDIS_HOST: "${REDIS_HOST:-redis}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}"
+      JWT_EXPIRATION_MS: "${JWT_EXPIRATION_MS:-900000}"
+      AUTH_REFRESH_COOKIE_SECURE: "${AUTH_REFRESH_COOKIE_SECURE:-true}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:?Set CORS_ALLOWED_ORIGINS in .env}"
+      WEBSOCKET_ALLOWED_ORIGINS: "${WEBSOCKET_ALLOWED_ORIGINS:?Set WEBSOCKET_ALLOWED_ORIGINS in .env}"
+      FRONTEND_URL: "${FRONTEND_URL:?Set FRONTEND_URL in .env}"
+      SIMULATOR_ENABLED: "${SIMULATOR_ENABLED:-false}"
+      AI_COMMENTARY_ENABLED: "${AI_COMMENTARY_ENABLED:-false}"
+      AZURE_FOUNDRY_ENABLED: "${AZURE_FOUNDRY_ENABLED:-false}"
+      AZURE_FOUNDRY_ENDPOINT: "${AZURE_FOUNDRY_ENDPOINT:-}"
+      AZURE_FOUNDRY_API_KEY: "${AZURE_FOUNDRY_API_KEY:-}"
+      AZURE_FOUNDRY_DEPLOYMENT: "${AZURE_FOUNDRY_DEPLOYMENT:-}"
+      AZURE_CONTENT_SAFETY_ENABLED: "${AZURE_CONTENT_SAFETY_ENABLED:-false}"
+      AZURE_CONTENT_SAFETY_ENDPOINT: "${AZURE_CONTENT_SAFETY_ENDPOINT:-}"
+      AZURE_CONTENT_SAFETY_KEY: "${AZURE_CONTENT_SAFETY_KEY:-}"
+      WEB_PUSH_ENABLED: "${WEB_PUSH_ENABLED:-false}"
+      VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:-}"
+      VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:-}"
+      VAPID_SUBJECT: "${VAPID_SUBJECT:-mailto:ops@example.com}"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    networks:
+      - krikbuzz
+
+networks:
+  krikbuzz:
+    name: krikbuzz-network
+    external: true

@@ -1,0 +1,11 @@
+.git
+.idea
+.vscode
+.env
+.env.*
+target
+*.log
+
+# The deployment image uses only the explicit prod profile and must not bundle local credentials.
+src/main/resources/application.properties
+src/main/resources/application-local.properties
