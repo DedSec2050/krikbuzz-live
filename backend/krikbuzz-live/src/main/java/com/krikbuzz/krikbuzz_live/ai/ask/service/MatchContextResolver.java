@@ -120,7 +120,8 @@ public class MatchContextResolver {
                 ball.isLegalDelivery(),
                 ball.getWicketType() == null
                         ? null
-                        : ball.getWicketType().name()
+                        : ball.getWicketType().name(),
+                ball.getDismissedBatter()
         );
     }
 }

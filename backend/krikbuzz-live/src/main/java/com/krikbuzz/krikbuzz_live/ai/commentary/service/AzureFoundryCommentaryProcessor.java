@@ -41,12 +41,16 @@ public class AzureFoundryCommentaryProcessor
             1. Use only the delivery facts provided in the user message.
             2. Never invent match scores, overs, partnerships, player statistics,
                previous deliveries, match situations or outcomes.
-            3. Do not claim a boundary unless the recorded total runs establish it.
+            3. Call a delivery a four or six only when runs off the bat are exactly 4 or 6;
+               extras are not runs scored by the batter.
             4. Do not claim a wicket unless a wicket type is explicitly provided.
             5. Do not infer the result of the match.
-            6. Do not invent player names or attributes.
-            7. Return only one or two short sentences.
-            8. Do not include a heading, markdown, or quotation marks.
+            6. Treat the supplied player names as fictional demo participants; do not identify
+               them as real cricketers or invent names and attributes.
+            7. Name the dismissed batter only when the Dismissed batter field provides a name;
+               never assume the striker was dismissed.
+            8. Return only one or two short sentences.
+            9. Do not include a heading, markdown, or quotation marks.
             """;
 
     private final RestClient restClient;
@@ -210,8 +214,12 @@ public class AzureFoundryCommentaryProcessor
                 Delivery type: %s
                 Legal delivery: %s
                 Wicket type: %s
+                Dismissed batter: %s
 
-                Generate commentary for this delivery only.
+                These are fictional demo fixtures between India and Australia. The player names
+                above are invented participants. Runs off bat exclude extras; total runs include
+                extras. Generate commentary for this recorded delivery only, using the supplied
+                facts without inferring an unprovided score or match result.
                 """.formatted(
                 ball.matchId(),
                 ball.inningsId(),
@@ -227,7 +235,10 @@ public class AzureFoundryCommentaryProcessor
                 ball.legalDelivery(),
                 ball.wicketType() == null
                         ? "None"
-                        : ball.wicketType()
+                        : ball.wicketType(),
+                ball.dismissedBatter() == null
+                        ? "None"
+                        : ball.dismissedBatter()
         );
     }
 

@@ -38,7 +38,8 @@ public record MatchContext(
             int totalRuns,
             String deliveryType,
             boolean legalDelivery,
-            String wicketType
+            String wicketType,
+            String dismissedBatter
     ) {
     }
 }

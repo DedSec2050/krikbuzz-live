@@ -23,6 +23,7 @@ public record BallResponse(
         DeliveryType deliveryType,
         boolean legalDelivery,
         WicketType wicketType,
+        String dismissedBatter,
         Instant createdAt
 ) {
     public static BallResponse from(Ball ball) {
@@ -42,6 +43,7 @@ public record BallResponse(
                 ball.getDeliveryType(),
                 ball.isLegalDelivery(),
                 ball.getWicketType(),
+                ball.getDismissedBatter(),
                 ball.getCreatedAt()
         );
     }

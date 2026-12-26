@@ -14,8 +14,8 @@ import java.util.List;
 @Service
 public class DemoMatchInitializer {
 
-    private static final String HOME_TEAM = "India";
-    private static final String AWAY_TEAM = "Australia";
+    private static final String INDIA = "India";
+    private static final String AUSTRALIA = "Australia";
     private static final String VENUE = "Demo Cricket Stadium";
 
     private final MatchRepository matchRepository;
@@ -30,42 +30,61 @@ public class DemoMatchInitializer {
     }
 
     @Transactional
-    public void initialize() {
+    public Match initialize() {
 
         List<Match> liveDemoMatches = matchRepository
                 .findAllByStatusOrderByCreatedAtDesc(
                         MatchStatus.LIVE
                 )
                 .stream()
-                .filter(match ->
-                        HOME_TEAM.equals(match.getHomeTeam())
-                        && AWAY_TEAM.equals(match.getAwayTeam())
-                )
+                .filter(this::isIndiaAustraliaMatch)
                 .toList();
 
         if (!liveDemoMatches.isEmpty()) {
             liveDemoMatches.stream()
                     .skip(1)
                     .forEach(Match::abandon);
-            return;
+            return liveDemoMatches.getFirst();
         }
 
+        String homeTeam = matchRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .filter(this::isIndiaAustraliaMatch)
+                .findFirst()
+                .map(this::nextHomeTeam)
+                .orElse(INDIA);
+        String awayTeam = INDIA.equals(homeTeam) ? AUSTRALIA : INDIA;
+
         Match match = new Match(
-                HOME_TEAM,
-                AWAY_TEAM,
+                homeTeam,
+                awayTeam,
                 VENUE
         );
 
         match.startInnings(1);
-        matchRepository.save(match);
+        Match savedMatch = matchRepository.save(match);
 
         Innings firstInnings = new Innings(
-                match,
+                savedMatch,
                 1,
-                HOME_TEAM,
-                AWAY_TEAM
+                homeTeam,
+                awayTeam
         );
 
         inningsRepository.save(firstInnings);
+        return savedMatch;
+    }
+
+    private boolean isIndiaAustraliaMatch(Match match) {
+        return (INDIA.equals(match.getHomeTeam())
+                && AUSTRALIA.equals(match.getAwayTeam()))
+                || (AUSTRALIA.equals(match.getHomeTeam())
+                && INDIA.equals(match.getAwayTeam()));
+    }
+
+    private String nextHomeTeam(Match previousMatch) {
+        return INDIA.equals(previousMatch.getHomeTeam())
+                ? AUSTRALIA
+                : INDIA;
     }
 }

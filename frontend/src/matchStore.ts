@@ -43,6 +43,7 @@ export interface BallEvent {
   deliveryType: string
   legalDelivery: boolean
   wicketType: string | null
+  dismissedBatter: string | null
   createdAt: string
 }
 
