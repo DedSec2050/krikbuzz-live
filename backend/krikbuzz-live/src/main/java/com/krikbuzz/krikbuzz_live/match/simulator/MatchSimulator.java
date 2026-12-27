@@ -1,18 +1,25 @@
 package com.krikbuzz.krikbuzz_live.match.simulator;
 
+import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
 import com.krikbuzz.krikbuzz_live.match.entity.Innings;
 import com.krikbuzz.krikbuzz_live.match.entity.Match;
+import com.krikbuzz.krikbuzz_live.match.entity.MatchStatus;
 import com.krikbuzz.krikbuzz_live.match.repository.InningsRepository;
+import com.krikbuzz.krikbuzz_live.match.repository.MatchRepository;
 import com.krikbuzz.krikbuzz_live.match.service.MatchEngineService;
 import com.krikbuzz.krikbuzz_live.match.service.RecordDeliveryCommand;
 import com.krikbuzz.krikbuzz_live.match.service.ScoreSnapshot;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 public class MatchSimulator {
@@ -61,13 +68,16 @@ public class MatchSimulator {
             "Ethan Corbett"
     );
 
+    private final MatchRepository matchRepository;
     private final InningsRepository inningsRepository;
     private final MatchEngineService matchEngineService;
     private final DeliveryGenerator deliveryGenerator;
     private final DemoMatchInitializer demoMatchInitializer;
     private final int maxOvers;
+    private final AtomicBoolean simulationInProgress = new AtomicBoolean();
 
     public MatchSimulator(
+            MatchRepository matchRepository,
             InningsRepository inningsRepository,
             MatchEngineService matchEngineService,
             DeliveryGenerator deliveryGenerator,
@@ -76,6 +86,7 @@ public class MatchSimulator {
                     "${app.simulator.max-overs:20}"
             ) int maxOvers
     ) {
+        this.matchRepository = matchRepository;
         this.inningsRepository = inningsRepository;
         this.matchEngineService = matchEngineService;
         this.deliveryGenerator = deliveryGenerator;
@@ -87,16 +98,53 @@ public class MatchSimulator {
             fixedDelayString = "${app.simulator.interval-ms:3000}"
     )
     public void simulateDelivery() {
-        Match match = demoMatchInitializer.initialize();
+        if (!simulationInProgress.compareAndSet(false, true)) {
+            return;
+        }
 
-        Optional<Innings> inningsResult = inningsRepository
-                .findByMatch_IdAndInningsNumber(
+        try {
+            Match match = demoMatchInitializer.initialize();
+            recordNextDelivery(match);
+        } finally {
+            simulationInProgress.set(false);
+        }
+    }
+
+    public BallResponse simulateDelivery(UUID matchId) {
+        if (!simulationInProgress.compareAndSet(false, true)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A match simulation is already in progress"
+            );
+        }
+
+        try {
+            Match match = matchRepository.findById(matchId)
+                    .filter(this::isLiveDemoMatch)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Live demo match not found"
+                    ));
+
+            return recordNextDelivery(match)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "The match is already complete"
+                    ));
+        } finally {
+            simulationInProgress.set(false);
+        }
+    }
+
+    private Optional<BallResponse> recordNextDelivery(Match match) {
+        Optional<Innings> inningsResult =
+                inningsRepository.findByMatch_IdAndInningsNumber(
                         match.getId(),
                         1
                 );
 
         if (inningsResult.isEmpty()) {
-            return;
+            return Optional.empty();
         }
 
         Innings innings = inningsResult.get();
@@ -107,7 +155,7 @@ public class MatchSimulator {
                     match.getId(),
                     innings.getId()
             );
-            return;
+            return Optional.empty();
         }
 
         DeliveryOutcome outcome = deliveryGenerator.generate();
@@ -162,6 +210,16 @@ public class MatchSimulator {
                     innings.getId()
             );
         }
+
+        return Optional.of(BallResponse.from(recordedBall));
+    }
+
+    private boolean isLiveDemoMatch(Match match) {
+        return match.getStatus() == MatchStatus.LIVE
+                && ((INDIA.equals(match.getHomeTeam())
+                && AUSTRALIA.equals(match.getAwayTeam()))
+                || (AUSTRALIA.equals(match.getHomeTeam())
+                && INDIA.equals(match.getAwayTeam())));
     }
 
     private List<String> battingLineup(String team) {

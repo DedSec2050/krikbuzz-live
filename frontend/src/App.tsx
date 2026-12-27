@@ -311,9 +311,11 @@ function HomePage() {
 function LiveMatchCentre() {
   const user = useAuthStore((state) => state.user)
   const activeMatch = useMatchStore((state) => state.activeMatch)
+  const activeMatchId = useMatchStore((state) => state.activeMatch?.id)
   const balls = useMatchStore((state) => state.balls)
   const chatMessages = useMatchStore((state) => state.chatMessages)
   const commentary = useMatchStore((state) => state.commentary)
+  const commentaryServiceAvailable = useMatchStore((state) => state.commentaryServiceAvailable)
   const leaderboard = useMatchStore((state) => state.leaderboard)
   const chatBlockedUntil = useMatchStore((state) => state.chatBlockedUntil)
   const chatBlockedUserId = useMatchStore((state) => state.chatBlockedUserId)
@@ -327,11 +329,22 @@ function LiveMatchCentre() {
   const sendChat = useMatchStore((state) => state.sendChat)
   const submitPrediction = useMatchStore((state) => state.submitPrediction)
   const askMatch = useMatchStore((state) => state.askMatch)
+  const refreshCommentaryStatus = useMatchStore((state) => state.refreshCommentaryStatus)
   const [chatText, setChatText] = useState('')
   const [question, setQuestion] = useState('')
   const [bucket, setBucket] = useState('0-5')
   const [formError, setFormError] = useState('')
   const isAdmin = user?.role === 'ADMIN'
+
+  useEffect(() => {
+    if (!activeMatchId) return
+
+    void refreshCommentaryStatus()
+    const intervalId = window.setInterval(() => {
+      void refreshCommentaryStatus()
+    }, 15_000)
+    return () => window.clearInterval(intervalId)
+  }, [activeMatchId, refreshCommentaryStatus])
 
   useEffect(() => {
     if (!chatBlockedUntil || chatBlockedUserId !== user?.id) return
@@ -449,6 +462,12 @@ function LiveMatchCentre() {
               ))}
               {activeMatch.innings.length === 0 && <p>Waiting for the first delivery…</p>}
             </div>
+            {commentaryServiceAvailable === false && (
+              <p className="commentary-service-notice" role="status">
+                <strong>AI commentary service is currently unavailable.</strong>
+                <span>Live scores and ball-by-ball updates are still active.</span>
+              </p>
+            )}
             <div className="ball-feed" aria-label="Recent deliveries" aria-live="polite">
               {balls.length === 0 && <p className="feed-empty">Waiting for the first ball…</p>}
               {[...balls].reverse().map((ball) => (

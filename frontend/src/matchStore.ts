@@ -87,12 +87,17 @@ interface LeaderboardResponse {
   leaderboard: LeaderboardEntry[]
 }
 
+interface CommentaryStatusResponse {
+  available: boolean
+}
+
 interface MatchStore {
   matches: MatchSummary[]
   activeMatch: MatchSummary | null
   balls: BallEvent[]
   chatMessages: ChatMessage[]
   commentary: Commentary[]
+  commentaryServiceAvailable: boolean | null
   leaderboard: LeaderboardEntry[]
   loading: boolean
   socketStatus: 'offline' | 'connecting' | 'live' | 'reconnecting'
@@ -105,6 +110,7 @@ interface MatchStore {
   askError: string | null
   askAnswer: string | null
   loadMatchCentre: () => Promise<void>
+  refreshCommentaryStatus: () => Promise<void>
   refreshMatchList: () => Promise<void>
   disconnect: () => void
   sendChat: (text: string) => Promise<void>
@@ -371,6 +377,7 @@ export const useMatchStore = create<MatchStore>((set) => ({
   balls: [],
   chatMessages: [],
   commentary: [],
+  commentaryServiceAvailable: null,
   leaderboard: [],
   loading: false,
   socketStatus: 'offline',
@@ -455,6 +462,14 @@ export const useMatchStore = create<MatchStore>((set) => ({
         loading: false,
         error: error instanceof Error ? error.message : 'Could not load the live match.',
       })
+    }
+  },
+  refreshCommentaryStatus: async () => {
+    try {
+      const status = await apiGet<CommentaryStatusResponse>('/ai/commentary/status')
+      set({ commentaryServiceAvailable: status.available })
+    } catch {
+      set({ commentaryServiceAvailable: false })
     }
   },
   refreshMatchList: async () => {

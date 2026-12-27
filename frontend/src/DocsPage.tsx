@@ -159,6 +159,17 @@ const endpointGroups: EndpointGroup[] = [
         requestNote: 'Optional query: `since` (minimum 0, default `0`) and `limit` (1–100, default `50`).',
         errors: ['400 — Negative cursor or limit outside 1–100.', '401 — A valid access token is required.', '404 — Match was not found.'],
       },
+      {
+        id: 'commentary-status',
+        method: 'GET',
+        path: '/api/ai/commentary/status',
+        title: 'Check AI commentary availability',
+        description: 'Reports whether AI commentary is enabled and currently available from the configured provider.',
+        access: 'Signed-in users',
+        success: '200 OK',
+        returns: '`{ "available": true }` when commentary is enabled and operational; otherwise `available` is `false`.',
+        errors: ['401 — A valid access token is required.'],
+      },
     ],
   },
   {

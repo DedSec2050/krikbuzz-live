@@ -2,6 +2,7 @@
 package com.krikbuzz.krikbuzz_live.ai.commentary.worker;
 
 import com.krikbuzz.krikbuzz_live.ai.commentary.service.AiCommentaryPersistenceService;
+import com.krikbuzz.krikbuzz_live.ai.commentary.service.AiCommentaryAvailability;
 import com.krikbuzz.krikbuzz_live.ai.commentary.service.BallCommentaryProcessor;
 import com.krikbuzz.krikbuzz_live.ai.common.AiCircuitBreaker;
 import com.krikbuzz.krikbuzz_live.match.api.dto.BallResponse;
@@ -43,6 +44,7 @@ public class CommentaryOutboxWorker {
     private final BallRepository ballRepository;
     private final BallCommentaryProcessor commentaryProcessor;
     private final AiCommentaryPersistenceService persistenceService;
+    private final AiCommentaryAvailability commentaryAvailability;
     private final AiCircuitBreaker circuitBreaker;
 
     public CommentaryOutboxWorker(
@@ -51,6 +53,7 @@ public class CommentaryOutboxWorker {
             BallRepository ballRepository,
             BallCommentaryProcessor commentaryProcessor,
             AiCommentaryPersistenceService persistenceService,
+            AiCommentaryAvailability commentaryAvailability,
             AiCircuitBreaker circuitBreaker
     ) {
         this.claimService = claimService;
@@ -58,6 +61,7 @@ public class CommentaryOutboxWorker {
         this.ballRepository = ballRepository;
         this.commentaryProcessor = commentaryProcessor;
         this.persistenceService = persistenceService;
+        this.commentaryAvailability = commentaryAvailability;
         this.circuitBreaker = circuitBreaker;
     }
 
@@ -98,9 +102,16 @@ public class CommentaryOutboxWorker {
 
             BallResponse ballResponse = BallResponse.from(ball);
 
-            String generatedCommentary = circuitBreaker.execute(
-                    () -> commentaryProcessor.generate(ballResponse)
-            );
+            String generatedCommentary;
+            try {
+                generatedCommentary = circuitBreaker.execute(
+                        () -> commentaryProcessor.generate(ballResponse)
+                );
+                commentaryAvailability.markAvailable();
+            } catch (RuntimeException exception) {
+                commentaryAvailability.markUnavailable();
+                throw exception;
+            }
 
             var result = persistenceService.complete(
 				event.getId(),
