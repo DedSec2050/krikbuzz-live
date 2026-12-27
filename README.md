@@ -118,7 +118,9 @@ This section documents what the current integrations send and persist. It is **n
 | Feature | Provider/configuration | Data sent to provider | App-side persistence |
 | --- | --- | --- | --- |
 | Ask Match | Azure AI Foundry; enable `AZURE_FOUNDRY_ENABLED` and provide its endpoint, API key, and deployment. | The fan's question and the match context assembled for that answer. | The answer is returned to the caller; the AI request/response is not saved as a usage record. |
-| Ball commentary | Azure AI Foundry; enable both `AI_COMMENTARY_ENABLED` and `AZURE_FOUNDRY_ENABLED`. | Recorded delivery facts, including match/innings IDs, sequence, player names, runs, delivery type, and wicket details. | Generated commentary is saved in PostgreSQL and can be replayed. |
+| Ball commentary | Select `AI_COMMENTARY_MODE=ai` with `AI_COMMENTARY_ENABLED` and `AZURE_FOUNDRY_ENABLED` for Azure AI Foundry, or `AI_COMMENTARY_MODE=template` for local templates without an AI call. | AI mode sends recorded delivery facts, including player names and wicket details, to Azure. Template mode uses those same delivery facts locally. | Both modes save commentary in PostgreSQL and use the same replay and live WebSocket delivery to the frontend. |
+
+Template mode includes varied delivery-aware lines for wickets, boundaries, runs, extras, and dot balls. It retains the recorded batter and bowler names, and does not make an AI provider request.
 | Chat moderation | Azure Content Safety; enable `AZURE_CONTENT_SAFETY_ENABLED` and configure its endpoint/key. | The normalized submitted chat text is analyzed before it can be persisted. | Approved chat is stored as chat history; rejected messages are not saved. No moderation usage ledger is stored. |
 
 If an integration is disabled, its corresponding provider call is not made. Do not send sensitive personal data in questions or chat. Review the configured provider's data handling terms before enabling an integration in a deployment.

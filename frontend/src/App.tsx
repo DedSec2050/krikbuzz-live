@@ -452,7 +452,7 @@ function LiveMatchCentre() {
       <div className="centre-grid">
         <div className="centre-main">
           <section className="centre-panel feed-panel">
-            <div className="panel-heading"><div><span className="panel-kicker">BALL BY BALL</span><h3>{activeMatch.homeTeam} vs {activeMatch.awayTeam}</h3></div><span className="panel-seq">SEQ {activeMatch.lastBallSeq}</span></div>
+            <div className="panel-heading"><div><span className="panel-kicker">BALL BY BALL</span><h3>{activeMatch.homeTeam} vs {activeMatch.awayTeam}</h3></div><div className="feed-heading-meta"><span className="commentary-mode-badge ai">AI commentary</span><span className="panel-seq">SEQ {activeMatch.lastBallSeq}</span></div></div>
             <div className="score-summary">
               {activeMatch.innings.map((score) => (
                 <div className="innings-score" key={score.id}>

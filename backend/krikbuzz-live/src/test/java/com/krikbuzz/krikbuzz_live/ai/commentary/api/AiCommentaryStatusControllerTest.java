@@ -6,6 +6,7 @@ import com.krikbuzz.krikbuzz_live.ai.common.AiCircuitBreaker;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AiCommentaryStatusControllerTest {
@@ -16,10 +17,12 @@ class AiCommentaryStatusControllerTest {
                 new AiCommentaryAvailability(),
                 new AiCircuitBreaker(),
                 true,
-                true
+                true,
+                "ai"
         );
 
         assertTrue(controller.getStatus().available());
+        assertEquals("ai", controller.getStatus().mode());
     }
 
     @Test
@@ -29,7 +32,8 @@ class AiCommentaryStatusControllerTest {
                 availability,
                 new AiCircuitBreaker(),
                 true,
-                true
+                true,
+                "ai"
         );
 
         availability.markUnavailable();
@@ -39,7 +43,8 @@ class AiCommentaryStatusControllerTest {
                 new AiCommentaryAvailability(),
                 new AiCircuitBreaker(),
                 true,
-                false
+                false,
+                "ai"
         );
         assertFalse(disabledController.getStatus().available());
     }
@@ -60,9 +65,24 @@ class AiCommentaryStatusControllerTest {
                 new AiCommentaryAvailability(),
                 circuitBreaker,
                 true,
-                true
+                true,
+                "ai"
         );
 
         assertFalse(controller.getStatus().available());
+    }
+
+    @Test
+    void reportsTemplateModeAvailableWithoutAnAiProvider() {
+        var controller = new AiCommentaryStatusController(
+                new AiCommentaryAvailability(),
+                new AiCircuitBreaker(),
+                true,
+                false,
+                "template"
+        );
+
+        assertTrue(controller.getStatus().available());
+        assertEquals("template", controller.getStatus().mode());
     }
 }

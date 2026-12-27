@@ -89,6 +89,7 @@ interface LeaderboardResponse {
 
 interface CommentaryStatusResponse {
   available: boolean
+  mode: 'ai' | 'template'
 }
 
 interface MatchStore {
@@ -98,6 +99,7 @@ interface MatchStore {
   chatMessages: ChatMessage[]
   commentary: Commentary[]
   commentaryServiceAvailable: boolean | null
+  commentaryMode: 'ai' | 'template' | null
   leaderboard: LeaderboardEntry[]
   loading: boolean
   socketStatus: 'offline' | 'connecting' | 'live' | 'reconnecting'
@@ -378,6 +380,7 @@ export const useMatchStore = create<MatchStore>((set) => ({
   chatMessages: [],
   commentary: [],
   commentaryServiceAvailable: null,
+  commentaryMode: null,
   leaderboard: [],
   loading: false,
   socketStatus: 'offline',
@@ -467,9 +470,12 @@ export const useMatchStore = create<MatchStore>((set) => ({
   refreshCommentaryStatus: async () => {
     try {
       const status = await apiGet<CommentaryStatusResponse>('/ai/commentary/status')
-      set({ commentaryServiceAvailable: status.available })
+      set({
+        commentaryServiceAvailable: status.available,
+        commentaryMode: status.mode,
+      })
     } catch {
-      set({ commentaryServiceAvailable: false })
+      set({ commentaryServiceAvailable: false, commentaryMode: null })
     }
   },
   refreshMatchList: async () => {

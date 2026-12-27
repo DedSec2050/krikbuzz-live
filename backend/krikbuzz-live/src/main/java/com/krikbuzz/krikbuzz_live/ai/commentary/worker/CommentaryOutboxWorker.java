@@ -25,7 +25,7 @@ import java.util.UUID;
 
 @Component
 @ConditionalOnProperty(
-        prefix = "app.ai.commentary.azure",
+        prefix = "app.ai.commentary",
         name = "enabled",
         havingValue = "true"
 )
@@ -104,12 +104,18 @@ public class CommentaryOutboxWorker {
 
             String generatedCommentary;
             try {
-                generatedCommentary = circuitBreaker.execute(
-                        () -> commentaryProcessor.generate(ballResponse)
-                );
-                commentaryAvailability.markAvailable();
+                if (commentaryProcessor.usesAi()) {
+                    generatedCommentary = circuitBreaker.execute(
+                            () -> commentaryProcessor.generate(ballResponse)
+                    );
+                    commentaryAvailability.markAvailable();
+                } else {
+                    generatedCommentary = commentaryProcessor.generate(ballResponse);
+                }
             } catch (RuntimeException exception) {
-                commentaryAvailability.markUnavailable();
+                if (commentaryProcessor.usesAi()) {
+                    commentaryAvailability.markUnavailable();
+                }
                 throw exception;
             }
 
@@ -119,7 +125,9 @@ public class CommentaryOutboxWorker {
 				event.getMatchId(),
 				event.getAggregateId(),
 				event.getSequenceNumber(),
-				generatedCommentary
+				generatedCommentary,
+                commentaryProcessor.provider(),
+                commentaryProcessor.deployment()
 			);
 
 			if (!result.completed()) {

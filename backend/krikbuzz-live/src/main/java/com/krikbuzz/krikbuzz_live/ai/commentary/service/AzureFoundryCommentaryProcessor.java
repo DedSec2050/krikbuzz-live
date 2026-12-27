@@ -19,6 +19,11 @@ import java.util.List;
 
 @Service
 @ConditionalOnProperty(
+        prefix = "app.ai.commentary",
+        name = "mode",
+        havingValue = "ai"
+)
+@ConditionalOnProperty(
         prefix = "app.ai.commentary.azure",
         name = "enabled",
         havingValue = "true"
@@ -194,6 +199,16 @@ public class AzureFoundryCommentaryProcessor
                     exception
             );
         }
+    }
+
+    @Override
+    public String provider() {
+        return "azure-ai-foundry";
+    }
+
+    @Override
+    public String deployment() {
+        return deployment;
     }
 
     private String buildDeliveryContext(BallResponse ball) {

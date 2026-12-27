@@ -21,12 +21,11 @@ import java.util.UUID;
 @Service
 public class AiCommentaryPersistenceService {
 
-    private static final String PROVIDER = "azure-ai-foundry";
-
     private final AiCommentaryRepository repository;
     private final EventOutboxRepository outboxRepository;
     private final EventOutboxService outboxService;
     private final ApplicationEventPublisher eventPublisher;
+    private final String provider;
     private final String deployment;
 
     public AiCommentaryPersistenceService(
@@ -34,14 +33,18 @@ public class AiCommentaryPersistenceService {
             EventOutboxRepository outboxRepository,
             EventOutboxService outboxService,
             ApplicationEventPublisher eventPublisher,
-            @Value("${app.ai.commentary.azure.deployment}")
-            String deployment
+            @Value("${app.ai.commentary.mode:ai}") String mode,
+            @Value("${app.ai.commentary.azure.deployment:}") String aiDeployment
     ) {
         this.repository = repository;
         this.outboxRepository = outboxRepository;
         this.outboxService = outboxService;
         this.eventPublisher = eventPublisher;
-        this.deployment = deployment;
+        boolean templateMode = "template".equalsIgnoreCase(mode);
+        this.provider = templateMode ? "built-in-template" : "azure-ai-foundry";
+        this.deployment = templateMode
+                ? "cricket-commentary-templates-v1"
+                : aiDeployment;
     }
 
     @Transactional
@@ -57,7 +60,7 @@ public class AiCommentaryPersistenceService {
                 matchId,
                 ballId,
                 commentaryText.trim(),
-                PROVIDER,
+                provider,
                 deployment
         );
 
@@ -91,7 +94,9 @@ public class AiCommentaryPersistenceService {
             UUID matchId,
             UUID ballId,
             long sequenceNumber,
-            String commentaryText
+            String commentaryText,
+            String provider,
+            String deployment
     ) {
 
         validateCommentary(commentaryText);
@@ -125,7 +130,7 @@ public class AiCommentaryPersistenceService {
                 matchId,
                 ballId,
                 commentaryText.trim(),
-                PROVIDER,
+                provider,
                 deployment
         );
 

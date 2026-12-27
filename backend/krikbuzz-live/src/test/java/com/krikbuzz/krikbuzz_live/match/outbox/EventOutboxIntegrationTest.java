@@ -156,11 +156,15 @@ class EventOutboxIntegrationTest {
                 match.getId(),
                 ball.getId(),
                 ball.getSequenceNumber(),
-                "A superb boundary through the covers."
+                "A superb boundary through the covers.",
+                "test-provider",
+                "test-deployment"
         );
 
         assertTrue(result.completed());
         assertNotNull(result.commentary());
+        assertEquals("test-provider", result.commentary().provider());
+        assertEquals("test-deployment", result.commentary().deployment());
         assertTrue(aiCommentaryRepository.findByBall_Id(ball.getId()).isPresent());
 
         EventOutbox updatedRequest =
@@ -211,7 +215,9 @@ class EventOutboxIntegrationTest {
                             match.getId(),
                             ball.getId(),
                             ball.getSequenceNumber(),
-                            "A superb boundary through the covers."
+                            "A superb boundary through the covers.",
+                            "test-provider",
+                            "test-deployment"
                     );
 
                     throw new IllegalStateException("Force rollback");
@@ -266,7 +272,9 @@ class EventOutboxIntegrationTest {
                 match.getId(),
                 ball.getId(),
                 ball.getSequenceNumber(),
-                "Regenerated commentary."
+                "Regenerated commentary.",
+                "test-provider",
+                "test-deployment"
         );
 
         assertTrue(result.completed());
@@ -315,7 +323,9 @@ class EventOutboxIntegrationTest {
                 match.getId(),
                 ball.getId(),
                 ball.getSequenceNumber(),
-                "This commentary must not be persisted."
+                "This commentary must not be persisted.",
+                "test-provider",
+                "test-deployment"
         );
 
         assertFalse(result.completed());

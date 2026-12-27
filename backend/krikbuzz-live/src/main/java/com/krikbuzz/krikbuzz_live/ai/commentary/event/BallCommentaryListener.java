@@ -49,8 +49,9 @@ public class BallCommentaryListener {
 
         try {
 
-            String generatedCommentary =
-                    circuitBreaker.execute(() -> commentaryProcessor.generate(ball));
+            String generatedCommentary = commentaryProcessor.usesAi()
+                    ? circuitBreaker.execute(() -> commentaryProcessor.generate(ball))
+                    : commentaryProcessor.generate(ball);
 
             var saved = persistenceService.persist(
                     ball.matchId(),
@@ -59,7 +60,7 @@ public class BallCommentaryListener {
             );
 
             log.info(
-                    "AI commentary persisted for match {} ball {} with id {}",
+                    "Commentary persisted for match {} ball {} with id {}",
                     saved.matchId(),
                     saved.sequence(),
                     saved.id()

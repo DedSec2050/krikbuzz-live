@@ -17,6 +17,7 @@ public class AiCommentaryStatusController {
     private final AiCircuitBreaker circuitBreaker;
     private final boolean commentaryEnabled;
     private final boolean providerEnabled;
+    private final String mode;
 
     public AiCommentaryStatusController(
             AiCommentaryAvailability availability,
@@ -24,20 +25,25 @@ public class AiCommentaryStatusController {
             @Value("${app.ai.commentary.enabled:true}")
             boolean commentaryEnabled,
             @Value("${app.ai.commentary.azure.enabled:false}")
-            boolean providerEnabled
+            boolean providerEnabled,
+            @Value("${app.ai.commentary.mode:ai}")
+            String mode
     ) {
         this.availability = availability;
         this.circuitBreaker = circuitBreaker;
         this.commentaryEnabled = commentaryEnabled;
         this.providerEnabled = providerEnabled;
+        this.mode = mode;
     }
 
     @GetMapping("/status")
     public AiCommentaryStatusResponse getStatus() {
-        boolean available = commentaryEnabled
-                && providerEnabled
-                && availability.isAvailable()
-                && !"OPEN".equals(circuitBreaker.getState());
-        return new AiCommentaryStatusResponse(available);
+        boolean available = commentaryEnabled && (
+                "template".equalsIgnoreCase(mode)
+                        || (providerEnabled
+                        && availability.isAvailable()
+                        && !"OPEN".equals(circuitBreaker.getState()))
+        );
+        return new AiCommentaryStatusResponse(available, mode);
     }
 }
