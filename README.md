@@ -13,7 +13,7 @@ Live cricket scores, ball-by-ball updates, match chat, fan predictions, and matc
 ## Explore
 
 - [Architecture and developer guide](ARCHITECTURE.md)
-- [Interactive API and feature docs](http://localhost:3000/#/docs) (available while the frontend dev server is running)
+- [Interactive API and feature docs](https://krikbuzz-live.200630.xyz/docs)
 - [Container deployment guide](infra/README.md)
 - [Backend image workflow](.github/workflows/publish-backend-image.yml)
 
