@@ -1,6 +1,15 @@
-# Krikbuzz Live
+<div align="center">
+
+# 🏏 Krikbuzz Live
+
+**Every ball. Every moment. All in one place.**
 
 Live cricket scores, ball-by-ball updates, match chat, fan predictions, and match-aware AI features.
+
+<a href="https://krikbuzz-live.200630.xyz/"><img src="https://img.shields.io/badge/OPEN%20LIVE%20APP-1F8A5B?style=for-the-badge&logo=cricket&logoColor=white" alt="Open the live app"></a>
+<a href="https://krikbuzz-live.200630.xyz/docs"><img src="https://img.shields.io/badge/EXPLORE%20THE%20API-174A73?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Explore API docs"></a>
+
+</div>
 
 [![Backend image workflow](https://img.shields.io/github/actions/workflow/status/DedSec2050/krikbuzz-live/publish-backend-image.yml?branch=dev&label=backend%20image)](https://github.com/DedSec2050/krikbuzz-live/actions/workflows/publish-backend-image.yml)
 [![Java 25](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)](https://www.oracle.com/java/technologies/downloads/)
@@ -10,17 +19,36 @@ Live cricket scores, ball-by-ball updates, match chat, fan predictions, and matc
 
 > The image badge reports the Docker Hub publishing workflow on `dev`; it is not a test-suite badge. The current workflow builds and publishes the backend image only.
 
-## Explore
+## Jump in
 
-- [Architecture and developer guide](ARCHITECTURE.md)
-- [Interactive API and feature docs](https://krikbuzz-live.200630.xyz/docs)
-- [Container deployment guide](infra/README.md)
-- [Backend image workflow](.github/workflows/publish-backend-image.yml)
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <h3>🏏 Follow the action</h3>
+      <p>Live scores, match updates, chat, and fan predictions.</p>
+      <a href="https://krikbuzz-live.200630.xyz/"><img src="https://img.shields.io/badge/VIEW%20LIVE%20MATCHES-1F8A5B?style=for-the-badge" alt="View live matches"></a>
+    </td>
+    <td align="center" width="50%">
+      <h3>🧭 Build with Krikbuzz</h3>
+      <p>Explore the interactive API and feature documentation.</p>
+      <a href="https://krikbuzz-live.200630.xyz/docs"><img src="https://img.shields.io/badge/BROWSE%20API%20DOCS-174A73?style=for-the-badge" alt="Browse API docs"></a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <h3>🛠️ Run it yourself</h3>
+      <p>Set up the backend, database, and cache with the deployment guide.</p>
+      <a href="infra/README.md"><img src="https://img.shields.io/badge/DEPLOYMENT%20GUIDE-6655A5?style=for-the-badge" alt="Read the deployment guide"></a>
+    </td>
+    <td align="center" width="50%">
+      <h3>🏗️ Understand the system</h3>
+      <p>See the architecture, data model, and design trade-offs.</p>
+      <a href="ARCHITECTURE.md"><img src="https://img.shields.io/badge/ARCHITECTURE-485563?style=for-the-badge" alt="Read the architecture guide"></a>
+    </td>
+  </tr>
+</table>
 
-## Live deployments
-
-- [Frontend application](https://krikbuzz-live.200630.xyz/)
-- [Backend health status](https://krikbuzz-backend.200630.xyz/actuator/health)
+Backend health: [check the live service](https://krikbuzz-backend.200630.xyz/actuator/health) · Backend publishing: [workflow details](.github/workflows/publish-backend-image.yml)
 
 ## Features and status
 

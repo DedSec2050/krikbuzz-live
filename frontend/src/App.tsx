@@ -514,7 +514,7 @@ function LiveMatchCentre() {
             <div className="panel-heading"><div><span className="panel-kicker">ASK THE MATCH</span><h3>Curious about the game?</h3></div><span className="panel-icon"><Sparkles size={17} /></span></div>
             <form onSubmit={handleAsk} className="ask-form">
               <label className="sr-only" htmlFor="match-question">Ask a question about this match</label>
-              <input id="match-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Who is the top scorer?" maxLength={300} required />
+              <input id="match-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Who is currently batting?" maxLength={300} required />
               <button type="submit" aria-label="Ask question"><ArrowRight size={17} /></button>
             </form>
             {askAnswer && <p className="ask-answer"><Sparkles size={14} />{askAnswer}</p>}
