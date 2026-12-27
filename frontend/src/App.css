@@ -638,3 +638,37 @@
   .match-centre-page .chat-message strong { font-size: 11px; }
   .match-centre-page .chat-message p { font-size: 12px; }
 }
+
+  .wicket-event-tooltip {
+    position: fixed;
+    z-index: 1200;
+    top: 92px;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(390px, calc(100vw - 32px));
+    padding: 14px 17px;
+    border: 1px solid #ffffff24;
+    border-radius: 10px;
+    color: #f8faf5;
+    background: #193b2b;
+    box-shadow: 0 14px 38px #10241745;
+    pointer-events: none;
+    animation: wicket-event-toast 2s ease both;
+  }
+  .wicket-event-icon { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #25351d; background: var(--lime); }
+  .wicket-event-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+  .wicket-event-copy strong { color: var(--lime); font-size: 11px; letter-spacing: 1.2px; }
+  .wicket-event-copy > span { overflow: hidden; color: #e4ebe2; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  @keyframes wicket-event-toast {
+    0% { opacity: 0; transform: translateY(-10px) scale(.97); }
+    10%, 87% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-6px) scale(.98); }
+  }
+  @media (max-width: 640px) {
+    .wicket-event-tooltip { top: 82px; right: 12px; width: calc(100vw - 24px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wicket-event-tooltip { animation: none; }
+  }

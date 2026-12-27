@@ -70,6 +70,29 @@ function Brand({ light = false }: { light?: boolean }) {
   )
 }
 
+function WicketEventTooltip() {
+  const notice = useMatchStore((state) => state.wicketNotice)
+  const dismiss = useMatchStore((state) => state.dismissWicketNotice)
+
+  useEffect(() => {
+    if (!notice) return
+    const timeoutId = window.setTimeout(() => dismiss(notice.id), 2000)
+    return () => window.clearTimeout(timeoutId)
+  }, [notice, dismiss])
+
+  if (!notice) return null
+
+  return (
+    <div key={notice.id} className="wicket-event-tooltip" role="status" aria-live="polite" aria-atomic="true">
+      <span className="wicket-event-icon" aria-hidden="true"><CircleDot size={19} /></span>
+      <span className="wicket-event-copy">
+        <strong>WICKET!</strong>
+        <span>{notice.batter} is out · {notice.wicketType} · Over {notice.over}</span>
+      </span>
+    </div>
+  )
+}
+
 function Header() {
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
@@ -667,9 +690,18 @@ function MatchCentrePage() {
 
 function App() {
   const page = usePage()
-  if (page === 'match-centre') return <MatchCentrePage />
-  if (page === 'docs') return <DocsPage />
-  return page === 'login' || page === 'register' ? <AuthPage key={page} mode={page} /> : <HomePage />
+  return (
+    <>
+      <WicketEventTooltip />
+      {page === 'match-centre'
+        ? <MatchCentrePage />
+        : page === 'docs'
+          ? <DocsPage />
+          : page === 'login' || page === 'register'
+            ? <AuthPage key={page} mode={page} />
+            : <HomePage />}
+    </>
+  )
 }
 
 export default App

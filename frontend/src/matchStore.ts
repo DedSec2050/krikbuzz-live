@@ -47,6 +47,13 @@ export interface BallEvent {
   createdAt: string
 }
 
+export interface WicketNotice {
+  id: string
+  batter: string
+  wicketType: string
+  over: number
+}
+
 export interface ChatMessage {
   id: string
   matchId: string
@@ -96,6 +103,7 @@ interface MatchStore {
   matches: MatchSummary[]
   activeMatch: MatchSummary | null
   balls: BallEvent[]
+  wicketNotice: WicketNotice | null
   chatMessages: ChatMessage[]
   commentary: Commentary[]
   commentaryServiceAvailable: boolean | null
@@ -111,6 +119,7 @@ interface MatchStore {
   predictionError: string | null
   askError: string | null
   askAnswer: string | null
+  dismissWicketNotice: (id: string) => void
   loadMatchCentre: () => Promise<void>
   refreshCommentaryStatus: () => Promise<void>
   refreshMatchList: () => Promise<void>
@@ -261,6 +270,16 @@ function applyBall(ball: BallEvent) {
       match.id === ball.matchId ? updateMatchWithBall(match, ball) : match
     )),
     balls: [...balls, ball].slice(-40),
+    ...(ball.wicketType
+      ? {
+          wicketNotice: {
+            id: `${ball.matchId}:${ball.seq}`,
+            batter: ball.dismissedBatter ?? ball.striker,
+            wicketType: ball.wicketType.replaceAll('_', ' '),
+            over: ball.over,
+          },
+        }
+      : {}),
   })
 }
 
@@ -377,6 +396,7 @@ export const useMatchStore = create<MatchStore>((set) => ({
   matches: [],
   activeMatch: null,
   balls: [],
+  wicketNotice: null,
   chatMessages: [],
   commentary: [],
   commentaryServiceAvailable: null,
@@ -392,6 +412,9 @@ export const useMatchStore = create<MatchStore>((set) => ({
   predictionError: null,
   askError: null,
   askAnswer: null,
+  dismissWicketNotice: (id) => set((state) => (
+    state.wicketNotice?.id === id ? { wicketNotice: null } : state
+  )),
   loadMatchCentre: async () => {
     set({ loading: true, error: null })
     try {
