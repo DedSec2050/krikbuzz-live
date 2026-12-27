@@ -17,6 +17,11 @@ Live cricket scores, ball-by-ball updates, match chat, fan predictions, and matc
 - [Container deployment guide](infra/README.md)
 - [Backend image workflow](.github/workflows/publish-backend-image.yml)
 
+## Live deployments
+
+- [Frontend application](https://krikbuzz-live.200630.xyz/)
+- [Backend health status](https://krikbuzz-backend.200630.xyz/actuator/health)
+
 ## Features and status
 
 | Feature | Status | Notes |
